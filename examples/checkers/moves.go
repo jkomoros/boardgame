@@ -117,7 +117,16 @@ func (m *movePlaceToken) LegalCustom(state boardgame.ImmutableState, proposer bo
 
 	game := state.ImmutableGameState().(*gameState)
 
+	//The full legality ledger runs LegalCustom even after the StackNotEmpty
+	//precondition failed, so guard against there being no token to place.
 	first := game.UnusedTokens.ImmutableFirst()
+	if first == nil {
+		return errors.New("There are no tokens left to place")
+	}
+
+	if m.TargetIndex.Value().Int() < 0 {
+		return errors.New("No space to place the token was chosen")
+	}
 
 	if err := first.MayMoveToSlot(game.Spaces, m.TargetIndex.Value().Int()); err != nil {
 		return err
