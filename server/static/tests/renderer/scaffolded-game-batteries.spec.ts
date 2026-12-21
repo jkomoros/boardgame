@@ -97,9 +97,12 @@ test.beforeAll(() => {
   );
 });
 
-test.afterAll(() => {
-  rmSync(fixtureDir, { recursive: true, force: true });
-});
+// Deliberately no afterAll cleanup. Once these tests import the fixture its
+// modules are in the shared dev server's module graph, and Vite answers the
+// deletion of a graph module with a full-reload broadcast to EVERY open page --
+// which resets whatever another worker's test is in the middle of (the Memory
+// scenario replay lost its frame this way). The directory is gitignored and
+// beforeAll above resets it, so leaving it until the next run costs nothing.
 
 test('a scaffolded game renderer receives the shared style vocabulary', async ({ page }) => {
   const diagnostics = await prepareRendererFixturePage(page);
