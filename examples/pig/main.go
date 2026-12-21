@@ -63,13 +63,20 @@ func (g *gameDelegate) DistributeComponentToStarterStack(state boardgame.Immutab
 
 func (g *gameDelegate) FinishSetUp(state boardgame.State) error {
 
-	game, _ := concreteStates(state)
+	game, players := concreteStates(state)
 
 	//Pick a player to start randomly.
 	startingPlayer := boardgame.PlayerIndex(state.Rand().Intn(len(state.PlayerStates())))
 
 	game.CurrentPlayer = startingPlayer
 	game.TargetScore = defaultTargetScore
+
+	//Start every player on a fresh turn. Otherwise DieCounted stays false,
+	//Count Die fires at once on the die's initial face (a 1, a bust), and
+	//the starting player loses their first turn.
+	for _, p := range players {
+		p.ResetForTurn()
+	}
 
 	return nil
 
