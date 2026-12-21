@@ -106,8 +106,11 @@ func TestBasic(t *testing.T) {
 			}
 			continue
 		}
-		assert.For(t, i, test.description).ThatActual(err).IsNil()
-		assert.For(t, i, test.description).ThatActual(pkg).IsNotNil()
+		if err != nil || pkg == nil {
+			//Stop here: every assertion below dereferences pkg.
+			t.Errorf("%d %s: New(%q, %q) = %v, %v; want a package and no error", i, test.description, test.input, test.basePath, pkg, err)
+			continue
+		}
 
 		if test.expectedImport == "" {
 			test.expectedImport = test.input
