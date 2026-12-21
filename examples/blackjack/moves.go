@@ -328,7 +328,12 @@ func (m *moveRevealHiddenCard) LegalCustom(state boardgame.ImmutableState, propo
 
 	p := players[m.TargetPlayerIndex]
 
+	//The full legality ledger runs LegalCustom even after the HiddenHand
+	//precondition failed, so guard against there being no hidden card.
 	first := p.HiddenHand.ImmutableFirst()
+	if first == nil {
+		return errors.New("the player has no hidden card to reveal")
+	}
 	if err := first.MayMoveTo(p.VisibleHand); err != nil {
 		return err
 	}
