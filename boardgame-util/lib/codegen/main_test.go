@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -70,6 +71,30 @@ func TestEnumOutput(t *testing.T) {
 
 }
 
+// writeFileAtomically replaces path via a rename so that packages compiled
+// concurrently by `go test ./...` (examplepkg itself) never observe a
+// truncated, partially written file.
+func writeFileAtomically(path string, data []byte, perm os.FileMode) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(perm); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, path)
+}
+
 func TestBuild(t *testing.T) {
 
 	log.Println("WARNING: running this command generates auto output for examplepkg/")
@@ -84,13 +109,13 @@ func TestBuild(t *testing.T) {
 
 	assert.For(t).ThatActual(err).IsNil()
 
-	err = os.WriteFile("examplepkg/auto_reader.go", []byte(output), 0o644)
+	err = writeFileAtomically("examplepkg/auto_reader.go", []byte(output), 0o644)
 	assert.For(t).ThatActual(err).IsNil()
 
-	err = os.WriteFile("examplepkg/auto_reader_test.go", []byte(testOutput), 0o644)
+	err = writeFileAtomically("examplepkg/auto_reader_test.go", []byte(testOutput), 0o644)
 	assert.For(t).ThatActual(err).IsNil()
 
-	err = os.WriteFile("examplepkg/auto_enum.go", []byte(enumOutput), 0o644)
+	err = writeFileAtomically("examplepkg/auto_enum.go", []byte(enumOutput), 0o644)
 	assert.For(t).ThatActual(err).IsNil()
 
 	cmd := exec.Command("go", "test")
