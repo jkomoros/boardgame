@@ -40,6 +40,28 @@ func TestHandValue(t *testing.T) {
 			createHand(t, deck, playingcards.RankJack, playingcards.RankKing, playingcards.RankAce),
 			21,
 		},
+		// An ace with a ten-valued card is blackjack: the ace counts 11.
+		{
+			createHand(t, deck, playingcards.RankKing, playingcards.RankAce),
+			21,
+		},
+		{
+			createHand(t, deck, playingcards.Rank10, playingcards.RankAce),
+			21,
+		},
+		{
+			createHand(t, deck, playingcards.Rank5, playingcards.Rank5, playingcards.RankAce),
+			21,
+		},
+		{
+			createHand(t, deck, playingcards.Rank9, playingcards.RankAce, playingcards.RankAce),
+			21,
+		},
+		// Promoting the ace would bust, so it stays 1.
+		{
+			createHand(t, deck, playingcards.Rank10, playingcards.Rank2, playingcards.RankAce),
+			13,
+		},
 	}
 
 	for i, test := range tests {

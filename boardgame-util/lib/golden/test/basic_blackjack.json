@@ -4,6 +4,8 @@
 		"ID": "DDD6477820CB836E",
 		"SecretSalt": "081DC3FBD90D5F74",
 		"Version": 42,
+		"ProposalFrontierVersion": 42,
+		"ProposalFrontierKnown": true,
 		"Winners": null,
 		"Finished": false,
 		"Created": "2018-07-24T11:50:08.820736398+01:00",
@@ -415,9 +417,9 @@
 			"Initiator": -17,
 			"Phase": 2,
 			"Proposer": -2,
-			"Timestamp": "0001-01-01T00:00:00.066012Z",
+			"Timestamp": "0001-01-01T00:00:00.064694792Z",
 			"Blob": {
-				"TargetPlayerIndex": 3
+				"TargetPlayerIndex": 0
 			}
 		}
 	],
@@ -855,6 +857,9 @@
 						1
 					]
 				}
+			],
+			"Timers": [
+				[]
 			]
 		},
 		{},
@@ -2396,6 +2401,12 @@
 			}
 		},
 		{
+			"Game": {
+				"CurrentPlayer": [
+					3,
+					0
+				]
+			},
 			"Players": {
 				"0": {
 					"Stood": [
@@ -2465,17 +2476,17 @@
 					false,
 					true
 				],
+				"RRLastPlayer": [
+					3,
+					0
+				],
 				"RRRoundCount": [
 					1,
 					0
-				],
-				"RRStarterPlayer": [
-					0,
-					3
 				]
 			},
 			"Players": {
-				"3": {
+				"0": {
 					"Hand": {
 						"IDs": [
 							null,
@@ -2539,12 +2550,12 @@
 					}
 				},
 				"RRLastPlayer": [
-					3,
-					0
+					0,
+					1
 				]
 			},
 			"Players": {
-				"0": {
+				"1": {
 					"Hand": {
 						"IDs": [
 							null,
@@ -2608,12 +2619,12 @@
 					}
 				},
 				"RRLastPlayer": [
-					0,
-					1
+					1,
+					2
 				]
 			},
 			"Players": {
-				"1": {
+				"2": {
 					"Hand": {
 						"IDs": [
 							null,
@@ -2681,8 +2692,8 @@
 					false
 				],
 				"RRLastPlayer": [
-					1,
-					2
+					2,
+					3
 				],
 				"RRRoundCount": [
 					0,
@@ -2690,7 +2701,7 @@
 				]
 			},
 			"Players": {
-				"2": {
+				"3": {
 					"Hand": {
 						"IDs": [
 							null,
@@ -2758,8 +2769,8 @@
 					true
 				],
 				"RRLastPlayer": [
-					2,
-					3
+					3,
+					0
 				],
 				"RRRoundCount": [
 					1,
@@ -2767,7 +2778,7 @@
 				]
 			},
 			"Players": {
-				"3": {
+				"0": {
 					"Hand": {
 						"IDs": {
 							"1": [
@@ -2831,12 +2842,12 @@
 					}
 				},
 				"RRLastPlayer": [
-					3,
-					0
+					0,
+					1
 				]
 			},
 			"Players": {
-				"0": {
+				"1": {
 					"Hand": {
 						"IDs": {
 							"1": [
@@ -2900,12 +2911,12 @@
 					}
 				},
 				"RRLastPlayer": [
-					0,
-					1
+					1,
+					2
 				]
 			},
 			"Players": {
-				"1": {
+				"2": {
 					"Hand": {
 						"IDs": {
 							"1": [
@@ -2973,8 +2984,8 @@
 					false
 				],
 				"RRLastPlayer": [
-					1,
-					2
+					2,
+					3
 				],
 				"RRRoundCount": [
 					0,
@@ -2982,7 +2993,7 @@
 				]
 			},
 			"Players": {
-				"2": {
+				"3": {
 					"Hand": {
 						"IDs": {
 							"1": [
@@ -3035,7 +3046,7 @@
 		},
 		{
 			"Players": {
-				"3": {
+				"0": {
 					"Hand": {
 						"IDsLastSeen": {
 							"3a32711eb8a0475ccae60921deed864a00fd74fa": [

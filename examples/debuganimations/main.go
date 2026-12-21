@@ -45,7 +45,7 @@ func (g *gameDelegate) Description() string {
 	return "A game type designed to test all of the stack animations in one place"
 }
 
-func (g *gameDelegate) DefaultNumPlayeres() int {
+func (g *gameDelegate) DefaultNumPlayers() int {
 	return 2
 }
 

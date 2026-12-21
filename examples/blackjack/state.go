@@ -93,7 +93,8 @@ func handValue(components []boardgame.ImmutableComponentInstance) int {
 
 	for numUnconvertedAces > 0 {
 
-		if currentValue >= (targetScore - 10) {
+		//Promote an ace to 11 only if that doesn't bust the hand.
+		if currentValue+10 > targetScore {
 			break
 		}
 
