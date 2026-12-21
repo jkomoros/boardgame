@@ -5,6 +5,8 @@
 		"ID": "82EF86840A83B9ED",
 		"SecretSalt": "765F60301EDB1DA8",
 		"Version": 42,
+		"ProposalFrontierVersion": 42,
+		"ProposalFrontierKnown": true,
 		"Winners": null,
 		"Finished": false,
 		"Created": "2020-07-28T12:40:29.703951-07:00",
@@ -436,9 +438,9 @@
 			"Initiator": -17,
 			"Phase": 2,
 			"Proposer": -2,
-			"Timestamp": "0001-01-01T00:00:00.051542917Z",
+			"Timestamp": "0001-01-01T00:00:00.049975125Z",
 			"Blob": {
-				"TargetPlayerIndex": 1
+				"TargetPlayerIndex": 0
 			}
 		}
 	],
@@ -876,6 +878,9 @@
 						1
 					]
 				}
+			],
+			"Timers": [
+				[]
 			]
 		},
 		{
@@ -2067,6 +2072,12 @@
 			}
 		},
 		{
+			"Game": {
+				"CurrentPlayer": [
+					1,
+					0
+				]
+			},
 			"Players": {
 				"0": {
 					"Stood": [
@@ -2292,17 +2303,17 @@
 					false,
 					true
 				],
-				"RRRoundCount": [
+				"RRLastPlayer": [
 					1,
 					0
 				],
-				"RRStarterPlayer": [
-					0,
-					1
+				"RRRoundCount": [
+					1,
+					0
 				]
 			},
 			"Players": {
-				"1": {
+				"0": {
 					"Hand": {
 						"IDs": [
 							null,
@@ -2370,8 +2381,8 @@
 					false
 				],
 				"RRLastPlayer": [
-					1,
-					0
+					0,
+					1
 				],
 				"RRRoundCount": [
 					0,
@@ -2379,7 +2390,7 @@
 				]
 			},
 			"Players": {
-				"0": {
+				"1": {
 					"Hand": {
 						"IDs": [
 							null,
@@ -2447,8 +2458,8 @@
 					true
 				],
 				"RRLastPlayer": [
-					0,
-					1
+					1,
+					0
 				],
 				"RRRoundCount": [
 					1,
@@ -2456,7 +2467,7 @@
 				]
 			},
 			"Players": {
-				"1": {
+				"0": {
 					"Hand": {
 						"IDs": {
 							"1": [
@@ -2524,8 +2535,8 @@
 					false
 				],
 				"RRLastPlayer": [
-					1,
-					0
+					0,
+					1
 				],
 				"RRRoundCount": [
 					0,
@@ -2533,7 +2544,7 @@
 				]
 			},
 			"Players": {
-				"0": {
+				"1": {
 					"Hand": {
 						"IDs": {
 							"1": [
@@ -2586,7 +2597,7 @@
 		},
 		{
 			"Players": {
-				"1": {
+				"0": {
 					"Hand": {
 						"IDsLastSeen": {
 							"569f38e32256779f4adefa2b8b2f46d15dfafd12": [

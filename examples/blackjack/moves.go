@@ -150,7 +150,8 @@ func (m *moveCollectCards) Apply(state boardgame.State) error {
 	return nil
 }
 
-// moveResetPlayerForNewRound resets Busted and Stood flags for all players.
+// moveResetPlayerForNewRound resets Busted and Stood flags for all players
+// and passes play to the player after the one who ended the round.
 //
 //boardgame:codegen
 type moveResetPlayerForNewRound struct {
@@ -174,11 +175,16 @@ func (m *moveResetPlayerForNewRound) Legal(state boardgame.ImmutableState, propo
 }
 
 func (m *moveResetPlayerForNewRound) Apply(state boardgame.State) error {
-	_, players := concreteStates(state)
+	game, players := concreteStates(state)
 	for _, p := range players {
 		p.Eliminated = false
 		p.Stood = false
 	}
+	//The round ended on the last player to act: Start Round Cleanup fires
+	//before Finish Turn could pass play on. Pass it on here, so the next
+	//round starts with the player after them rather than with them (which
+	//would rotate the turn order back by one seat every round).
+	game.CurrentPlayer = game.CurrentPlayer.Next(state)
 	return nil
 }
 
