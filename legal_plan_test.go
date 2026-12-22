@@ -572,3 +572,44 @@ func TestSeamErrorsNameNoAllowlist(t *testing.T) {
 		}
 	}
 }
+
+// TestLegalPlanFullLedgerSkipsCustomAfterFailure pins that the full ledger
+// does not run LegalCustom once an earlier check failed (GO-BUGS L5): the hot
+// path never would, and a LegalCustom written on that assumption panicked.
+// After all-passing checks it still runs.
+func TestLegalPlanFullLedgerSkipsCustomAfterFailure(t *testing.T) {
+	manager := newTestGameManger(t)
+	calls := 0
+	move := &panickingCustomLegalerMove{calls: &calls}
+	move.SetInfo(manager.ExampleMoveByName("Test").Info())
+
+	failing := buildLegalPlanFromPredicates("Test", []*LegalPredicate{
+		legalPlanTestPred("fails", LegalFail),
+	}, []LegalSpec{{Name: "fails"}}, move)
+	verdict, entries := failing.evaluate(LegalContext{Move: move}, true)
+	assert.For(t).ThatActual(verdict.Message.Template).Equals("fails")
+	assert.For(t).ThatActual(len(entries)).Equals(2)
+	assert.For(t).ThatActual(entries[1].Name).Equals("custom")
+	assert.For(t).ThatActual(entries[1].Verdict.Outcome).Equals(LegalUnknown)
+	assert.For(t).ThatActual(strings.Contains(entries[1].Verdict.Reason, "not evaluated")).IsTrue()
+	assert.For(t, "LegalCustom ran after a failed check").ThatActual(calls).Equals(0)
+
+	passing := buildLegalPlanFromPredicates("Test", []*LegalPredicate{
+		legalPlanTestPred("passes", LegalPass),
+	}, []LegalSpec{{Name: "passes"}}, move)
+	_, entries = passing.evaluate(LegalContext{Move: move}, true)
+	assert.For(t).ThatActual(len(entries)).Equals(2)
+	assert.For(t, "LegalCustom after passing checks").ThatActual(calls).Equals(1)
+}
+
+// panickingCustomLegalerMove's LegalCustom counts its calls and then panics,
+// as one that dereferences what an earlier check ruled out would.
+type panickingCustomLegalerMove struct {
+	testAlwaysLegalMove
+	calls *int
+}
+
+func (p *panickingCustomLegalerMove) LegalCustom(state ImmutableState, proposer PlayerIndex) error {
+	*p.calls++
+	panic("LegalCustom ran on a state an earlier check rejected")
+}

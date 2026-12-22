@@ -189,6 +189,9 @@ type LegalVerdictEntry struct {
 // In full-ledger mode (fullLedger == true) it evaluates EVERY predicate,
 // returns the parallel []LegalVerdictEntry for the ledger, and returns as the
 // overall verdict the first non-Pass encountered (or Pass if all passed).
+// The exceptions are framework residue atoms and the LegalCustom tail, which
+// assume every earlier check passed: after a failure they are entered as
+// "not evaluated" (Unknown) rather than run.
 // Every predicate is run through evalLegalPredicate, so a panicking or
 // invalid-verdict predicate degrades to a fail-closed Unknown, never to Pass.
 // Full-ledger mode never consults or populates the memo: it produces fresh
@@ -224,9 +227,11 @@ func (p *legalPlan) evaluate(ctx LegalContext, fullLedger bool) (LegalVerdict, [
 	consider := func(step legalPlanStep) bool {
 		pred := step.predicate
 		var v LegalVerdict
-		if fullLedger && haveOverall && pred.residue {
-			// A framework residue assumes its predecessors passed; the hot
-			// path would never have run it (legal_residue.go).
+		if fullLedger && haveOverall && (pred.residue || pred == p.custom) {
+			// A framework residue, like the game's own LegalCustom tail,
+			// assumes its predecessors passed; the hot path would never have
+			// run it (legal_residue.go), and a LegalCustom written on that
+			// assumption may dereference what an earlier check ruled out.
 			v = legalNotEvaluatedVerdict()
 		} else {
 			v = p.evaluateStep(ctx, step, fullLedger, movePlayer)
