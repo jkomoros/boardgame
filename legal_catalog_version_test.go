@@ -15,7 +15,7 @@ func TestLegalCatalogVersionIsPositive(t *testing.T) {
 	assert.For(t, "catalog version").ThatActual(LegalCatalogVersion > 0).Equals(true)
 }
 
-// TestLegalCatalogVersionIncludesComponentScalarPredicates pins the exact v6
+// TestLegalCatalogVersionIncludesComponentScalarPredicates pins the exact v7
 // value. See legal_types.go for the full version history. Unlike
 // TestLegalCatalogVersionIsPositive
 // (which stays true forever), this test is DELIBERATELY exact: it must be
@@ -28,7 +28,7 @@ func TestLegalCatalogVersionIsPositive(t *testing.T) {
 // by freezing the predicate vocabulary each version stamps, which is the thing
 // the number is actually about.
 func TestLegalCatalogVersionIncludesComponentScalarPredicates(t *testing.T) {
-	assert.For(t, "catalog version").ThatActual(LegalCatalogVersion).Equals(6)
+	assert.For(t, "catalog version").ThatActual(LegalCatalogVersion).Equals(7)
 }
 
 // TestComponentChestMarshalIncludesLegalTemplates pins that the chest JSON

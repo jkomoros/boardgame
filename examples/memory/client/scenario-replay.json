@@ -881,7 +881,7 @@
       "legal.prop_compare": "requires the current value ({value}) to be {op} {n}",
       "legal.prop_equals": "requires the current value ({value}) to equal {want}",
       "legal.prop_not_equals": "requires the current value ({value}) to not equal {want}",
-      "legal.proposer_not_move_player": "the move's player does not match the proposer",
+      "legal.proposer_not_move_player": "you can only make this move for yourself",
       "legal.proposer_not_your_turn": "{detail}",
       "legal.proposer_target_invalid": "{detail}",
       "legal.seat_not_closed": "that seat is not closed",

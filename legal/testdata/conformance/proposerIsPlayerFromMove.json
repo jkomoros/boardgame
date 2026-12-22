@@ -2,30 +2,139 @@
   "predicate": "proposerIsPlayerFromMove",
   "cases": [
     {
-      "spec": {"name": "proposerIsPlayerFromMove", "args": ["TargetPlayerIndex"], "adminPolicy": "bypass"},
+      "spec": {
+        "name": "proposerIsPlayerFromMove",
+        "args": [
+          "TargetPlayerIndex"
+        ],
+        "adminPolicy": "bypass"
+      },
       "fixture": "memoryDefault",
       "proposer": 0,
       "expect": "pass"
     },
     {
-      "spec": {"name": "proposerIsPlayerFromMove", "args": ["TargetPlayerIndex"], "adminPolicy": "bypass"},
+      "spec": {
+        "name": "proposerIsPlayerFromMove",
+        "args": [
+          "TargetPlayerIndex"
+        ],
+        "adminPolicy": "bypass"
+      },
       "fixture": "memoryDefault",
       "proposer": 1,
       "expect": "fail",
       "template": "legal.proposer_not_move_player"
     },
     {
-      "spec": {"name": "proposerIsPlayerFromMove", "args": ["TargetPlayerIndex"], "adminPolicy": "bypass"},
+      "spec": {
+        "name": "proposerIsPlayerFromMove",
+        "args": [
+          "TargetPlayerIndex"
+        ],
+        "adminPolicy": "bypass"
+      },
       "fixture": "memoryDefault",
       "proposer": -1,
       "expect": "fail",
       "template": "legal.proposer_not_move_player"
     },
     {
-      "spec": {"name": "proposerIsPlayerFromMove", "args": ["TargetPlayerIndex"], "adminPolicy": "bypass"},
+      "spec": {
+        "name": "proposerIsPlayerFromMove",
+        "args": [
+          "TargetPlayerIndex"
+        ],
+        "adminPolicy": "bypass"
+      },
       "fixture": "memoryNoMove",
       "proposer": 0,
       "expect": "unknown"
+    },
+    {
+      "spec": {
+        "name": "proposerIsPlayerFromMove",
+        "args": [
+          "TargetPlayerIndex"
+        ],
+        "adminPolicy": "bypass"
+      },
+      "fixture": "memoryTargetObserver",
+      "proposer": 0,
+      "expect": "fail",
+      "template": "legal.proposer_target_invalid"
+    },
+    {
+      "spec": {
+        "name": "proposerIsPlayerFromMove",
+        "args": [
+          "TargetPlayerIndex"
+        ],
+        "adminPolicy": "bypass"
+      },
+      "fixture": "memoryTargetOutOfRange",
+      "proposer": 0,
+      "expect": "fail",
+      "template": "legal.proposer_target_invalid"
+    },
+    {
+      "spec": {
+        "name": "proposerIsPlayerFromMove",
+        "args": [
+          "TargetPlayerIndex"
+        ],
+        "adminPolicy": "bypass"
+      },
+      "fixture": "memoryTargetInactive",
+      "proposer": 0,
+      "expect": "pass"
+    },
+    {
+      "spec": {
+        "name": "proposerIsPlayerFromMove",
+        "args": [
+          "TargetPlayerIndex"
+        ]
+      },
+      "fixture": "memoryDefault",
+      "proposer": -2,
+      "expect": "pass"
+    },
+    {
+      "spec": {
+        "name": "proposerIsPlayerFromMove",
+        "args": [
+          "TargetPlayerIndex"
+        ]
+      },
+      "fixture": "memoryTargetObserver",
+      "proposer": -2,
+      "expect": "fail",
+      "template": "legal.proposer_target_invalid"
+    },
+    {
+      "spec": {
+        "name": "proposerIsPlayerFromMove",
+        "args": [
+          "TargetPlayerIndex"
+        ]
+      },
+      "fixture": "memoryTargetOutOfRange",
+      "proposer": -2,
+      "expect": "fail",
+      "template": "legal.proposer_target_invalid"
+    },
+    {
+      "spec": {
+        "name": "proposerIsPlayerFromMove",
+        "args": [
+          "TargetPlayerIndex"
+        ]
+      },
+      "fixture": "memoryDefault",
+      "proposer": -3,
+      "expect": "fail",
+      "template": "legal.proposer_not_move_player"
     }
   ]
 }

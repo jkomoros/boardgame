@@ -48,7 +48,16 @@ import (
 // v5 -> v6 adds the four static component-scalar predicate names. Their
 // selectors are a closed Args vocabulary (first occupied, occupied ordinal,
 // or move-indexed slot); older clients must defer to server verdicts.
-const LegalCatalogVersion = 6
+//
+// v6 -> v7 changes proposerIsPlayerFromMove's evaluation, not its name
+// (2026-12-21-anyplayer-propose-time-target-design.md). It no longer runs the
+// move field through EnsureValid (an out-of-range or inactive index is not
+// advanced to some other player), a field naming no player now fails with
+// legal.proposer_target_invalid and a "detail" binding, and under the
+// evaluate admin policy (as moves.AnyPlayer contributes it) an admin proposer
+// passes for any concrete player instead of always failing. A v6 evaluator
+// would give different verdicts, so it must defer to the server.
+const LegalCatalogVersion = 7
 
 // LegalOutcome is the three-valued verdict returned by legality evaluation.
 // The zero value is deliberately invalid (neither LegalPass, LegalFail, nor

@@ -22,8 +22,8 @@ work. If the player state does not embed it, AdminPlayer behaves identically to
 [AnyPlayer] (all seated players can propose).
 
 Like [AnyPlayer], the target player is encoded as TargetPlayerIndex, which
-defaults to ObserverPlayerIndex as a sentinel and is auto-corrected to the
-proposer in Legal.
+defaults to ObserverPlayerIndex as a sentinel and is filled in from the
+proposer when the move is proposed (never by Legal).
 
 boardgame:codegen
 */

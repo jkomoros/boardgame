@@ -373,7 +373,7 @@ func TestNightVoteSanitization(t *testing.T) {
 
 	target := boardgame.PlayerIndex((wolfIndex + 1) % 4)
 	if target == 0 || int(target) == secondWolf {
-		target = 1 // Hidden PlayerIndex values sanitize to 0; use a distinct target.
+		target = 1 // A distinct, nonzero target, so no default can pass for it.
 	}
 	if int(target) == wolfIndex || int(target) == secondWolf {
 		target = 2
@@ -401,8 +401,10 @@ func TestNightVoteSanitization(t *testing.T) {
 		}
 	}
 
-	assertVotes(boardgame.ObserverPlayerIndex, 0)
-	assertVotes(boardgame.PlayerIndex((wolfIndex+2)%4), 0)
+	// Hidden player indexes sanitize to ObserverPlayerIndex, never to a
+	// real player such as 0.
+	assertVotes(boardgame.ObserverPlayerIndex, boardgame.ObserverPlayerIndex)
+	assertVotes(boardgame.PlayerIndex((wolfIndex+2)%4), boardgame.ObserverPlayerIndex)
 	assertVotes(boardgame.PlayerIndex(wolfIndex), target)
 
 	// The committed state now contains both wolves. Project a synthetic next

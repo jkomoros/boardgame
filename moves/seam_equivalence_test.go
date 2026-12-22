@@ -218,8 +218,8 @@ func TestSeamEquivalenceCoversEveryFrameworkCheck(t *testing.T) {
 	// graph movement, component-dispatched legality). Every name here must
 	// stay honest: if it becomes covered, the test asks for its removal.
 	coveredElsewhere := map[string]string{
-		string(PreconditionAdminPlayer):               "no in-repo fixture; same shape as anyPlayer, which is covered",
-		string(PreconditionSelectColor):               "no in-repo fixture; same shape as anyPlayer, which is covered",
+		string(PreconditionAdminPlayer):               "no in-repo fixture; it extends AnyPlayer, whose atoms are covered",
+		string(PreconditionSelectColor):               "no in-repo fixture; it extends AnyPlayer, whose atoms are covered",
 		string(PreconditionAllPlayersSubmitted):       "no in-repo fixture",
 		string(PreconditionResetAllPlayerSubmissions): "no in-repo fixture",
 		string(PreconditionMoveOnGraph):               "games/murdermrmonroe",

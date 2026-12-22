@@ -2085,6 +2085,9 @@ func previewLegalityResult(move boardgame.Move, state boardgame.ImmutableState, 
 	if playerIndex == boardgame.ObserverPlayerIndex {
 		return movePreviewBatchResult{Legal: false}
 	}
+	// Judge the candidate as ProposeMove would: with the proposer's own
+	// defaults (an unset AnyPlayer target) filled in first.
+	boardgame.ApplyProposerDefaults(move, state, playerIndex)
 	if err := move.Legal(state, playerIndex); err != nil {
 		return movePreviewBatchResult{Legal: false, Error: err.Error()}
 	}
@@ -2215,7 +2218,14 @@ func (s *Server) generateForms(game *boardgame.Game) []*moveForm {
 func (s *Server) generateFormsWithLegality(game *boardgame.Game, state boardgame.ImmutableState, playerIndex boardgame.PlayerIndex) []*moveForm {
 	var result []*moveForm
 
-	for _, move := range game.Moves() {
+	//Bind the moves to the state their legality is evaluated against, which
+	//is not always the head (first-load /info may return state 0).
+	moves := game.MovesForState(state)
+	if moves == nil {
+		moves = game.Moves()
+	}
+
+	for _, move := range moves {
 		if base.IsFixUp(move) {
 			continue
 		}
@@ -2243,6 +2253,7 @@ func (s *Server) privateMoveAvailable(game *boardgame.Game, state boardgame.Immu
 	if err != nil || !visible {
 		return false
 	}
+	boardgame.ApplyProposerDefaults(move, state, playerIndex)
 	return move.Legal(state, playerIndex) == nil
 }
 
@@ -2255,6 +2266,13 @@ func (s *Server) privateMoveAvailable(game *boardgame.Game, state boardgame.Immu
 // legal_ledger_frozen_wire_test.go); the preview endpoint passes a freshly
 // arg-bound move instead.
 func (s *Server) legalMoveForm(game *boardgame.Game, state boardgame.ImmutableState, move boardgame.Move, playerIndex boardgame.PlayerIndex) *moveForm {
+	// The form is the move as this viewer would propose it: fill in the
+	// proposer's own defaults (ProposerDefaulter, e.g. an unset AnyPlayer
+	// TargetPlayerIndex) exactly as ProposeMove will, so the served field
+	// values and every verdict below judge that one move. Legal never fills
+	// them in itself, so LegalForAnyone (Legal as AdminPlayerIndex) no longer
+	// depends on whether a viewer's Legal ran first on the same instance.
+	boardgame.ApplyProposerDefaults(move, state, playerIndex)
 	moveItem := &moveForm{
 		Name:     move.Info().Name(),
 		HelpText: move.HelpText(),
@@ -2422,7 +2440,18 @@ func formFields(move boardgame.Move) []*moveFormField {
 
 	var result []*moveFormField
 
-	for fieldName, fieldType := range move.ReadSetter().Props() {
+	props := move.ReadSetter().Props()
+
+	//In name order: ranging the map directly made the wire order change
+	//between otherwise identical responses.
+	fieldNames := make([]string, 0, len(props))
+	for fieldName := range props {
+		fieldNames = append(fieldNames, fieldName)
+	}
+	sort.Strings(fieldNames)
+
+	for _, fieldName := range fieldNames {
+		fieldType := props[fieldName]
 
 		val, _ := move.ReadSetter().Prop(fieldName)
 

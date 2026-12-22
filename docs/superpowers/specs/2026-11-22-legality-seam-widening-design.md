@@ -415,6 +415,7 @@ the structural test replaces it.
 - AnyPlayer: move target defaulting out of `Legal`, then contribute
   `ProposerIsPlayerFromMove` / `PlayerSeatIsFilled(PlayerFromMove(...))`
   atoms. This makes werewolf/darwin forms client-evaluable.
+  **Done:** `2026-12-21-anyplayer-propose-time-target-design.md`.
 - AllPlayersSubmitted / ResetAllPlayerSubmissions as catalog atoms, once
   message parity is acceptable.
 - Always-plan (alternative 7).
