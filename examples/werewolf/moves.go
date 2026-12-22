@@ -127,9 +127,11 @@ func voteForPhase(player *playerState, phase enum.EnumKey) boardgame.PlayerIndex
 // During the day phase, any alive player may vote. During the night phase,
 // only alive werewolves may vote.
 //
-// Declarative legality: moves.AnyPlayer contributes its own check (target
-// defaulting, seat and proposer validity) as the framework check
-// moves.PreconditionAnyPlayer, after the phase gate AddForPhase contributes.
+// Declarative legality: moves.AnyPlayer contributes its own checks (the
+// proposer may act for TargetPlayerIndex, whose seat is filled) as catalog
+// atoms a client can evaluate, after the phase gate AddForPhase contributes.
+// An unset TargetPlayerIndex is filled in from the proposer when the move is
+// proposed, before any of this runs.
 // The first gate this move adds -- an eliminated player cannot vote -- is a
 // declared precondition (see main.go). The rest stays LegalCustom, in its
 // original order: "already voted" reads a different field per phase, and the

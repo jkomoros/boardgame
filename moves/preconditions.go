@@ -63,6 +63,17 @@ const (
 	// contributes: "the first component of the draw stack may go into the
 	// current player's stack".
 	PreconditionMayMoveFirstTo PreconditionName = "mayMoveFirstTo"
+	// PreconditionProposerIsPlayerFromMove is the actor check [AnyPlayer]
+	// contributes: legal.ProposerIsPlayerFromMove("TargetPlayerIndex"),
+	// evaluated for admin too. Suppressing it on an AnyPlayer move is a boot
+	// error unless it is re-authored.
+	PreconditionProposerIsPlayerFromMove PreconditionName = "proposerIsPlayerFromMove"
+	// PreconditionPlayerBoolAt names the seat check [AnyPlayer] contributes
+	// in a seated game: legal.PlayerSeatIsFilled(
+	// legal.PlayerFromMove("TargetPlayerIndex")), a "playerBoolAt" spec.
+	// Suppressing it on an AnyPlayer move is a boot error unless it is
+	// re-authored.
+	PreconditionPlayerBoolAt PreconditionName = "playerBoolAt"
 )
 
 // declaredPreconditioner is the slice of Default every suppression-aware boot

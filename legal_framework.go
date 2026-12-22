@@ -149,3 +149,31 @@ func LegalStackConstraintsCheck(state ImmutableState, srcName, dstName string) e
 
 	return first.MayMoveTo(dstStack)
 }
+
+// LegalMovePlayerTargetCheck is the target half of the
+// "proposerIsPlayerFromMove" predicate: target, a PlayerIndex a move names as
+// the player it is made for, must be one of state's players. It is not
+// advanced past inactive players (no EnsureValid): the move names exactly the
+// player it is for. moves.AnyPlayer's frozen chain calls it too, so both
+// report the same text.
+func LegalMovePlayerTargetCheck(state ImmutableState, target PlayerIndex) error {
+	if target < 0 {
+		return errors.New("target player must be a seated player, not a special index")
+	}
+	if int(target) >= len(state.ImmutablePlayerStates()) {
+		return errors.New("target player index is out of bounds")
+	}
+	return nil
+}
+
+// LegalMovePlayerIsProposer is the proposer half of the
+// "proposerIsPlayerFromMove" predicate, for a target that passed
+// LegalMovePlayerTargetCheck: proposer may act for target. AdminPlayerIndex
+// may act for any player; ObserverPlayerIndex and AnyPlayerIndex never
+// propose.
+func LegalMovePlayerIsProposer(target, proposer PlayerIndex) bool {
+	if proposer == ObserverPlayerIndex || proposer == AnyPlayerIndex {
+		return false
+	}
+	return target.Equivalent(proposer)
+}

@@ -464,14 +464,15 @@ respectively — and widened the composition seam. What's left, honestly:
     opted-in move: each contributes its own legality, cataloged where a
     relation fits and otherwise as a named, opaque framework check (see the
     escape hatch above). The opaque ones are mostly fix-ups, which are never
-    rendered as forms. The player-facing exception is moves.AnyPlayer (and
-    AdminPlayer/Select* on top of it): its check normalizes the move's
-    TargetPlayerIndex inside Legal(), so it cannot become catalog atoms
-    (proposerIsPlayerFromMove, playerSeatIsFilled) until that defaulting
-    moves out of Legal(). A Legal() override must super-call the framework
-    move it embeds, not a further ancestor: boot fails naming the skipped
-    check, since opting in would otherwise add a check the frozen chain
-    skipped.
+    rendered as forms. The player-facing exception is moves.AnyPlayer: its
+    checks are the catalog atoms proposerIsPlayerFromMove and (in a seated
+    game) playerBoolAt on SeatFilled, so a client can evaluate them; its
+    unset TargetPlayerIndex is filled in from the proposer at propose time
+    (boardgame.ProposerDefaulter), never inside Legal(). AdminPlayer and
+    Select* add opaque checks on top of it. A Legal() override must
+    super-call the framework move it embeds, not a further ancestor: boot
+    fails naming the skipped check, since opting in would otherwise add a
+    check the frozen chain skipped.
   - **MayMoveTo takes one source index; MayMoveToSlot takes distinct source
     and destination fields.** Use MayMoveToSameSlot for mirrored layouts.
   - **An unknown enum value name (PropEquals/PropNotEquals) is a

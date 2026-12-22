@@ -222,11 +222,11 @@ func (p parsedStackPath) resolve(move boardgame.Move, state boardgame.State) (bo
 // that names its own player (boardgame.LegalOnBehalfOfer: CurrentPlayer's
 // and AnyPlayer's TargetPlayerIndex) is that player's move in every phase.
 // Apply receives no proposer, but legality has already required that player
-// to match the proposer (AnyPlayer's Legal fills an unset target in from the
-// proposer). Any other move is the concrete current player's. When a move's
-// own player is not yet a concrete index (boot-time validation against an
-// example move, before AnyPlayer's Legal has filled it in), the concrete
-// current player stands in. It returns nil when no concrete player remains.
+// to match the proposer (an unset AnyPlayer target was filled in from the
+// proposer at propose time, before Legal). Any other move is the concrete
+// current player's. When a move's own player is not yet a concrete index
+// (boot-time validation against an example move, whose AnyPlayer target is
+// still unset), the concrete current player stands in. It returns nil when no concrete player remains.
 func stackPathMovePlayerState(move boardgame.Move, state boardgame.State) boardgame.SubState {
 	players := state.PlayerStates()
 	concrete := func(index boardgame.PlayerIndex) boardgame.SubState {

@@ -53,7 +53,6 @@ const (
 	PreconditionRoundRobin                PreconditionName = "roundRobin"
 	PreconditionDealCountComponents       PreconditionName = "dealCountComponents"
 	PreconditionMoveCountComponents       PreconditionName = "moveCountComponents"
-	PreconditionAnyPlayer                 PreconditionName = "anyPlayer"
 	PreconditionAdminPlayer               PreconditionName = "adminPlayer"
 	PreconditionSelectColor               PreconditionName = "selectColor"
 	PreconditionSelectRole                PreconditionName = "selectRole"
@@ -138,9 +137,6 @@ type (
 	moveCountComponentsChecker interface {
 		legalMoveCountComponents(boardgame.ImmutableState, boardgame.PlayerIndex) error
 	}
-	anyPlayerChecker interface {
-		legalAnyPlayer(boardgame.ImmutableState, boardgame.PlayerIndex) error
-	}
 	adminPlayerChecker interface {
 		legalAdminPlayer(boardgame.ImmutableState, boardgame.PlayerIndex) error
 	}
@@ -212,7 +208,6 @@ func frameworkCheckConstructors() []*legal.PredicateConstructor {
 		frameworkCheck(PreconditionRoundRobin, roundRobinChecker.legalRoundRobin),
 		frameworkCheck(PreconditionDealCountComponents, dealCountComponentsChecker.legalDealCountComponents),
 		frameworkCheck(PreconditionMoveCountComponents, moveCountComponentsChecker.legalMoveCountComponents),
-		frameworkCheck(PreconditionAnyPlayer, anyPlayerChecker.legalAnyPlayer),
 		frameworkCheck(PreconditionAdminPlayer, adminPlayerChecker.legalAdminPlayer),
 		frameworkCheck(PreconditionSelectColor, selectColorChecker.legalSelectColor),
 		frameworkCheck(PreconditionSelectRole, selectRoleChecker.legalSelectRole),
