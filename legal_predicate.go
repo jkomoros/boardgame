@@ -301,7 +301,14 @@ func resolveLegalSpecs(specs []LegalSpec, registry map[string]*LegalPredicateCon
 			boundResolve := func(sub LegalSpec) (*LegalPredicate, error) {
 				return resolve(sub, true)
 			}
-			return resolveLegalAnySpec(spec, boundResolve)
+			pred, err := resolveLegalAnySpec(spec, boundResolve)
+			if err != nil {
+				return nil, err
+			}
+			//Copy the admin policy exactly as the registry path below does:
+			//legal.Any(...).WithAdminBypass() used to be silently ignored.
+			pred.AdminPolicy = spec.AdminPolicy
+			return pred, nil
 		}
 
 		ctor, ok := registry[spec.Name]
@@ -643,8 +650,16 @@ func resolveLegalAnySpec(spec LegalSpec, resolve func(LegalSpec) (*LegalPredicat
 		return nil, fmt.Errorf("boardgame: legal spec %q: %w", spec.Name, err)
 	}
 
+	usesProposer := false
+	for _, sub := range subs {
+		if sub.UsesProposer {
+			usesProposer = true
+		}
+	}
+
 	return &LegalPredicate{
 		Name:              legalAnyCompositorName,
+		UsesProposer:      usesProposer,
 		Reads:             unionLegalReads(subs),
 		RequiredReadTypes: requiredTypes,
 		AllowedReadTypes:  allowedTypes,
