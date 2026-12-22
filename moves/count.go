@@ -82,6 +82,9 @@ func CountAtLeast(min int) ValidCounter {
 // parameter passed into ValidCounter.
 func CountAtMost(max int) ValidCounter {
 	return func(currentCount, length int) error {
+		//Resolve into a local: assigning the captured max would make the
+		//first call's length stick for every later call.
+		max := max
 		if max < 0 {
 			max = length
 		}
@@ -97,6 +100,9 @@ func CountAtMost(max int) ValidCounter {
 // to mean precise the length parameter passed into ValidCounter.
 func CountBetween(min, max int) ValidCounter {
 	return func(currentCount, length int) error {
+		//Resolve into a local: assigning the captured max would make the
+		//first call's length stick for every later call.
+		max := max
 		if max < 0 {
 			max = length
 		}
