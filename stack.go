@@ -2606,6 +2606,12 @@ func (s *sizedStack) ContractSize(newSize int) error {
 
 	s.size = newSize
 
+	//Removing an empty slot shifts every component to its right, so their
+	//entries in the state's component index are now stale.
+	if s.state() != nil {
+		s.state().updateIndexForAllComponents(s)
+	}
+
 	return nil
 
 }
