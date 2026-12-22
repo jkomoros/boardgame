@@ -256,6 +256,9 @@ func (d *DealCountComponents) Legal(state boardgame.ImmutableState, proposer boa
 // the contributed PreconditionDealCountComponents atom instead.
 func (d *DealCountComponents) legalDealCountComponents(state boardgame.ImmutableState, proposer boardgame.PlayerIndex) error {
 	nextPlayerIndex, _ := d.nextPlayerIndex(state)
+	if nextPlayerIndex < 0 {
+		return errors.New("there is no player to deal to")
+	}
 	immutablePlayerState := state.ImmutablePlayerStates()[nextPlayerIndex]
 
 	//Yes. this is a hack. :-/

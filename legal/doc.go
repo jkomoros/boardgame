@@ -169,8 +169,9 @@ CustomLegaler is an optional interface a move type may implement:
 	    LegalCustom(state boardgame.ImmutableState, proposer boardgame.PlayerIndex) error
 	}
 
-It runs last in the plan, always, after every declarative check has passed.
-It is never cached, has no serialized form, and a client sees its verdict as
+It runs last in the plan, always, after every declarative check has passed
+-- in the full ledger too, which reports it "not evaluated" after an earlier
+failure rather than running it. It is never cached, has no serialized form, and a client sees its verdict as
 "unknown" — the honest answer, since only the server can evaluate arbitrary
 Go. Return legal.Errorf(templateKey, bindings) to keep the failure
 structured (template key + bindings, renderable and greppable exactly like a

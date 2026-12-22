@@ -101,3 +101,44 @@ func TestForceFinishTurnRefusesToBootMisconfigured(t *testing.T) {
 		}
 	}
 }
+
+// TestForceFinishTurnHonorsItsPhase pins that ForceFinishTurn, installed for
+// a phase, is refused outside it -- through both the frozen chain and the
+// opted-in plan. It used to inherit nothing, so an admin could force a turn
+// to end in the middle of a phase it was never installed for (GO-BUGS S1).
+func TestForceFinishTurnHonorsItsPhase(t *testing.T) {
+	installers := map[string]func(*boardgame.GameManager) []boardgame.MoveConfig{
+		"frozen": forceFinishTurnSeamInstaller(true),
+		"plan":   optInInstaller(forceFinishTurnSeamInstaller(true)),
+	}
+	for name, installer := range installers {
+		manager, err := newGameManager(installer)
+		if err != nil {
+			t.Fatalf("%s: NewGameManager: %v", name, err)
+		}
+		game, err := manager.NewDefaultGame()
+		if err != nil {
+			t.Fatalf("%s: NewDefaultGame: %v", name, err)
+		}
+		move := game.MoveByName("Force Finish Turn")
+		if move == nil {
+			t.Fatalf("%s: no Force Finish Turn move", name)
+		}
+		if err := move.Legal(game.CurrentState(), boardgame.AdminPlayerIndex); err == nil {
+			t.Errorf("%s: ForceFinishTurn was legal outside the phase it is installed for", name)
+		}
+	}
+
+	//Control: without the phase restriction the admin may force the turn.
+	manager, err := newGameManager(forceFinishTurnSeamInstaller(false))
+	if err != nil {
+		t.Fatalf("NewGameManager: %v", err)
+	}
+	game, err := manager.NewDefaultGame()
+	if err != nil {
+		t.Fatalf("NewDefaultGame: %v", err)
+	}
+	if err := game.MoveByName("Force Finish Turn").Legal(game.CurrentState(), boardgame.AdminPlayerIndex); err != nil {
+		t.Errorf("ForceFinishTurn with no phase restriction was refused: %v", err)
+	}
+}

@@ -203,6 +203,13 @@ func (r *RoundRobin) nextPlayerIndex(state boardgame.ImmutableState) (player boa
 		currentPlayer = starterPlayer.RoundRobinStarterPlayer(state).EnsureValid(state).Previous(state)
 	}
 
+	//A game with no current player (the starter is ObserverPlayerIndex, which
+	//EnsureValid, Previous and Next all leave alone) has no player to land on.
+	//Say so rather than indexing the player list with a sentinel below.
+	if currentPlayer < 0 || int(currentPlayer) >= len(state.ImmutablePlayerStates()) {
+		return boardgame.ObserverPlayerIndex, true
+	}
+
 	//If the PlayerConditionMet for that player is already true, we know that
 	//we shouldn't land on them. Cycle around until we find one for which
 	//PlayerConditionMet returns false, unless none of them are true, in which
@@ -384,6 +391,10 @@ func (r *RoundRobin) Apply(state boardgame.State) error {
 	}
 
 	nextPlayer, _ := r.nextPlayerIndex(state)
+
+	if nextPlayer < 0 {
+		return errors.New("there is no player for the round robin to act on")
+	}
 
 	actioner, ok := r.Info().ConcreteMove().(interfaces.RoundRobinActioner)
 

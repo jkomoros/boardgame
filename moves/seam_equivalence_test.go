@@ -115,8 +115,7 @@ func seamScenarios() []seamScenario {
 
 // forceFinishTurnSeamInstaller installs FinishTurn and ForceFinishTurn. With
 // offPhase, ForceFinishTurn is also restricted to a phase the game is not in:
-// its frozen chain inherits nothing and so ignores that, and its plan must
-// too.
+// its frozen chain refuses it there, and its plan must too.
 func forceFinishTurnSeamInstaller(offPhase bool) func(*boardgame.GameManager) []boardgame.MoveConfig {
 	return func(manager *boardgame.GameManager) []boardgame.MoveConfig {
 		auto := NewAutoConfigurer(manager.Delegate())

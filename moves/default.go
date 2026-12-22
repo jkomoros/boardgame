@@ -3,8 +3,10 @@ package moves
 import (
 	"log"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync"
+	"weak"
 
 	"github.com/jkomoros/boardgame"
 	"github.com/jkomoros/boardgame/base"
@@ -15,14 +17,59 @@ import (
 
 //go:generate boardgame-util codegen
 
-// game.Name() to set of move types that have no move progression logic
-var noProgressionMoveTypesByGame map[string]map[string]bool
+// noProgressionMoveTypesByManager maps a GameManager to the set of its move
+// names that have no move progression logic. It is keyed by the manager itself,
+// not by the game's name: two managers whose delegates share a name (every
+// fixture in a package must be named after it) may configure different moves.
+// The key is weak and each entry is deleted once its manager is collected, so
+// the cache does not keep short-lived managers alive.
+var noProgressionMoveTypesByManager = make(map[weak.Pointer[boardgame.GameManager]]map[string]bool)
 var noProgressionMoveTypesMutex sync.RWMutex
 
-func init() {
+// noProgressionMoveTypes returns the names of manager's moves that configure
+// no move progression, computing and caching them on first use. A move's
+// progression is part of its configuration, so the set is fixed for the
+// manager's lifetime.
+func noProgressionMoveTypes(manager *boardgame.GameManager) map[string]bool {
+	key := weak.Make(manager)
+
+	noProgressionMoveTypesMutex.RLock()
+	result, ok := noProgressionMoveTypesByManager[key]
+	noProgressionMoveTypesMutex.RUnlock()
+
+	if ok {
+		return result
+	}
+
+	result = make(map[string]bool)
+
+	for _, move := range manager.ExampleMoves() {
+
+		progressionMove, ok := move.(legalMoveProgressioner)
+
+		if ok {
+			//If it has a legalMoveProgression method then we have to see
+			//if it returns a move progression.
+			if progression := progressionMove.legalMoveProgression(); progression != nil {
+				continue
+			}
+
+		}
+		result[move.Info().Name()] = true
+	}
+
 	noProgressionMoveTypesMutex.Lock()
-	noProgressionMoveTypesByGame = make(map[string]map[string]bool)
-	noProgressionMoveTypesMutex.Unlock()
+	defer noProgressionMoveTypesMutex.Unlock()
+	if existing, ok := noProgressionMoveTypesByManager[key]; ok {
+		return existing
+	}
+	noProgressionMoveTypesByManager[key] = result
+	runtime.AddCleanup(manager, func(key weak.Pointer[boardgame.GameManager]) {
+		noProgressionMoveTypesMutex.Lock()
+		delete(noProgressionMoveTypesByManager, key)
+		noProgressionMoveTypesMutex.Unlock()
+	}, key)
+	return result
 }
 
 // The interface that moves that can be handled by DefaultConfig implement.
@@ -167,28 +214,26 @@ func (d *Default) ValidConfiguration(exampleState boardgame.State) error {
 	return nil
 }
 
-var titleCaseReplacer *strings.Replacer
+// titleCaseReplacer is built once, on first use, so concurrent managers
+// configuring their moves do not race to build it.
+var titleCaseReplacer = sync.OnceValue(func() *strings.Replacer {
+	var replacements []string
+
+	for r := 'A'; r <= 'Z'; r++ {
+		str := string(r)
+		replacements = append(replacements, str)
+		replacements = append(replacements, " "+str)
+	}
+
+	return strings.NewReplacer(replacements...)
+})
 
 // titleCaseToWords writes "ATitleCaseString" to "A Title Case String"
 func titleCaseToWords(in string) string {
 
 	//substantially recreated in boardgame-util/lib/codegen/enums.go
 
-	if titleCaseReplacer == nil {
-
-		var replacements []string
-
-		for r := 'A'; r <= 'Z'; r++ {
-			str := string(r)
-			replacements = append(replacements, str)
-			replacements = append(replacements, " "+str)
-		}
-
-		titleCaseReplacer = strings.NewReplacer(replacements...)
-
-	}
-
-	return strings.TrimSpace(titleCaseReplacer.Replace(in))
+	return strings.TrimSpace(titleCaseReplacer().Replace(in))
 
 }
 
@@ -585,34 +630,7 @@ func computeHistoricalMovesSincePhaseTransition(game *boardgame.Game, upToVersio
 	//they don't have a move progression then we can skip them because they're
 	//allowed to match at any point in the move progression.
 
-	noProgressionMoveTypesMutex.RLock()
-	noProgressionMoveTypes, ok := noProgressionMoveTypesByGame[game.Name()]
-	noProgressionMoveTypesMutex.RUnlock()
-
-	if !ok {
-
-		noProgressionMoveTypes = make(map[string]bool)
-
-		//Create the list!
-		for _, move := range game.Moves() {
-
-			progressionMove, ok := move.(legalMoveProgressioner)
-
-			if ok {
-				//If it has a legalMoveProgression method then we have to see
-				//if it returns a move progression.
-				if progression := progressionMove.legalMoveProgression(); progression != nil {
-					continue
-				}
-
-			}
-			noProgressionMoveTypes[move.Info().Name()] = true
-		}
-
-		noProgressionMoveTypesMutex.Lock()
-		noProgressionMoveTypesByGame[game.Name()] = noProgressionMoveTypes
-		noProgressionMoveTypesMutex.Unlock()
-	}
+	noProgressionMoveTypes := noProgressionMoveTypes(game.Manager())
 
 	var keptMoves []*boardgame.MoveStorageRecord
 

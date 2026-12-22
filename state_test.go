@@ -344,6 +344,18 @@ func TestPlayerIndexNextPrevious(t *testing.T) {
 			AnyPlayerIndex,
 			AnyPlayerIndex,
 		},
+		//Out-of-range indexes wrap into range instead of indexing the player
+		//list with themselves (GO-BUGS L8).
+		{
+			-6,
+			0,
+			2,
+		},
+		{
+			5,
+			0,
+			2,
+		},
 	}
 
 	for i, test := range tests {

@@ -24,15 +24,16 @@ type gameDelegate struct {
 	base.GameDelegate
 }
 
-var memoizedDelegateName string
+// delegateName is this package's name, which NewGameManager requires Name()
+// to return. It is computed once, when the package is initialized, so that
+// managers created concurrently read it without racing.
+var delegateName = func() string {
+	pathPieces := strings.Split(reflect.TypeFor[gameDelegate]().PkgPath(), "/")
+	return pathPieces[len(pathPieces)-1]
+}()
 
 func (g *gameDelegate) Name() string {
-	if memoizedDelegateName == "" {
-		pkgPath := reflect.ValueOf(g).Elem().Type().PkgPath()
-		pathPieces := strings.Split(pkgPath, "/")
-		memoizedDelegateName = pathPieces[len(pathPieces)-1]
-	}
-	return memoizedDelegateName
+	return delegateName
 }
 
 func (g *gameDelegate) Description() string {

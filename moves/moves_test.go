@@ -858,3 +858,33 @@ func historicalMovesCount(t *testing.T, moveNames []string, counts []int, record
 		counterInMoveType++
 	}
 }
+
+// TestDealCountComponentsWithNoCurrentPlayer pins that a round robin deal in
+// a game with no current player (the starter is ObserverPlayerIndex) is
+// refused rather than indexing the player list with -1 (GO-BUGS S3).
+func TestDealCountComponentsWithNoCurrentPlayer(t *testing.T) {
+	manager, err := newGameManager(roundRobinTransferPreflightInstaller)
+	if err != nil {
+		t.Fatalf("new manager: %v", err)
+	}
+	game, err := manager.NewDefaultGame()
+	if err != nil {
+		t.Fatalf("new game: %v", err)
+	}
+	gameState, _ := concreteStates(game.CurrentState())
+	gameState.CurrentPlayer = boardgame.ObserverPlayerIndex
+
+	move := game.MoveByName("Deal One For Preflight")
+	var legalErr error
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Fatalf("Legal panicked: %v", r)
+			}
+		}()
+		legalErr = move.Legal(game.CurrentState(), boardgame.AdminPlayerIndex)
+	}()
+	if legalErr == nil {
+		t.Fatal("Legal accepted a deal with no player to deal to")
+	}
+}

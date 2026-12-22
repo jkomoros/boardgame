@@ -175,14 +175,6 @@ func (e *StaleVersionError) Error() string {
 	return "move proposal used stale game version " + strconv.Itoa(e.Expected) + "; current version is " + strconv.Itoa(e.Actual)
 }
 
-var defaultStringRand *rand.Rand
-
-func init() {
-
-	defaultStringRand = rand.New(rand.NewSource(time.Now().UTC().UnixNano()))
-
-}
-
 const randomStringChars = "ABCDEF0123456789"
 
 // randomString returns a random string of the given length. If rand is not
@@ -190,12 +182,16 @@ const randomStringChars = "ABCDEF0123456789"
 func randomString(length int, rnd *rand.Rand) string {
 	var result = ""
 
-	if rnd == nil {
-		rnd = defaultStringRand
+	//The package-level math/rand functions are safe for concurrent use; a
+	//shared *rand.Rand is not, and games are created concurrently (by one
+	//manager's callers, or by several managers).
+	intn := rand.Intn
+	if rnd != nil {
+		intn = rnd.Intn
 	}
 
 	for len(result) < length {
-		result += string(randomStringChars[rnd.Intn(len(randomStringChars))])
+		result += string(randomStringChars[intn(len(randomStringChars))])
 	}
 
 	return result
@@ -490,6 +486,13 @@ func (g *Game) MoveRecords(upToVersion int) []*MoveStorageRecord {
 		g.cachedHistoricalMoves = moves
 	}
 
+	//A version past the last move (the state under construction is one more
+	//than the game's) has no more records than the game does. Clamp rather
+	//than slice into the cache's spare capacity, or past it.
+	if upToVersion > len(g.cachedHistoricalMoves) {
+		upToVersion = len(g.cachedHistoricalMoves)
+	}
+
 	//g.cacheHistoricalMoves is 1-indexed, since there are no moves for
 	//version 1. Because go slice indexing is up to but not including upper
 	//bound, we can leave it as is to get the desired behavior.
@@ -679,7 +682,9 @@ func (g *Game) setUp(numPlayers int, variantValues map[string]string, agentNames
 		//We apply the move immediately. This ensures that when
 		//DelayedError resolves, all of the fix up moves have been
 		//applied.
-		if err := g.applyMove(move, AdminPlayerIndex, true, 0, selfInitiatorSentinel); err != nil {
+		//Set-up is the trigger here, so its first fix-up counts as the first
+		//of the maxRecurseCount allowed, exactly like a move's first fix-up.
+		if err := g.applyMove(move, AdminPlayerIndex, true, 1, selfInitiatorSentinel); err != nil {
 
 			if err == ErrTooManyFixUps {
 				return err
@@ -1075,6 +1080,13 @@ func (g *Game) applyMove(move Move, proposer PlayerIndex, isFixUp bool, recurseC
 
 	baseErr := errors.NewFriendly("The move could not be made")
 
+	//Refuse the fix-up that would exceed the cap before anything is
+	//committed: maxRecurseCount fix-ups may follow a move (or set-up), and the
+	//one after that is the evidence of a loop, not a version to keep.
+	if recurseCount > maxRecurseCount {
+		return ErrTooManyFixUps
+	}
+
 	versionToSet := g.version + 1
 
 	if !g.initalized {
@@ -1216,10 +1228,6 @@ func (g *Game) applyMove(move Move, proposer PlayerIndex, isFixUp bool, recurseC
 	//Expire the currentState cache only after the durable head advances.
 	g.cachedCurrentState = nil
 	newState.committed()
-
-	if recurseCount > maxRecurseCount {
-		return ErrTooManyFixUps
-	}
 
 	if g.finished {
 
