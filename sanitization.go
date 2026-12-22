@@ -581,7 +581,9 @@ func applyPolicy(policy Policy, input interface{}, propType PropertyType) interf
 	case TypeString:
 		return ""
 	case TypePlayerIndex:
-		return PlayerIndex(0)
+		//Not 0, which names a real player; ObserverPlayerIndex is the
+		//framework's "no player in particular".
+		return ObserverPlayerIndex
 	case TypeTimer:
 		return NewTimer()
 	case TypeEnum:
@@ -698,12 +700,12 @@ func applySanitizationPolicyPlayerIndexSlice(policy Policy, input []PlayerIndex)
 	}
 
 	if policy == PolicyLen || policy == PolicyOrder {
-		return make([]PlayerIndex, len(input))
+		return hiddenPlayerIndexes(len(input))
 	}
 
 	if policy == PolicyNonEmpty {
 		if len(input) > 0 {
-			return make([]PlayerIndex, 1)
+			return hiddenPlayerIndexes(1)
 		}
 		return make([]PlayerIndex, 0)
 	}
@@ -711,6 +713,16 @@ func applySanitizationPolicyPlayerIndexSlice(policy Policy, input []PlayerIndex)
 	//if we get to here it's either PolicyHidden, or an unknown policy. If the
 	//latter, it's better to fail by being restrictive.
 	return make([]PlayerIndex, 0)
+}
+
+// hiddenPlayerIndexes returns n hidden player indexes. Each is
+// ObserverPlayerIndex rather than the zero value, which would name player 0.
+func hiddenPlayerIndexes(n int) []PlayerIndex {
+	result := make([]PlayerIndex, n)
+	for i := range result {
+		result[i] = ObserverPlayerIndex
+	}
+	return result
 }
 
 func applySanitizationPolicyEnumSlice(policy Policy, input enum.EnumSlice) enum.EnumSlice {

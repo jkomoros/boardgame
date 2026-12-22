@@ -55,8 +55,9 @@ func TestApplyPolicyHiddenPlayerIndexRetainsStrongType(t *testing.T) {
 	if !ok {
 		t.Fatalf("hidden PlayerIndex sanitized to %T; want boardgame.PlayerIndex", got)
 	}
-	if value != 0 {
-		t.Fatalf("hidden PlayerIndex sanitized to %d; want zero value", value)
+	// Not 0, which would name player 0.
+	if value != ObserverPlayerIndex {
+		t.Fatalf("hidden PlayerIndex sanitized to %d; want ObserverPlayerIndex", value)
 	}
 }
 
