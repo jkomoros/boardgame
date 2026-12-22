@@ -70,7 +70,7 @@ var defaultTemplates = map[string]string{
 	TemplateAllActivePlayers:              "not every active player satisfies the required condition",
 	TemplateProposerTargetInvalid:         "{detail}",
 	TemplateProposerNotYourTurn:           "{detail}",
-	TemplateProposerNotMovePlayer:         "the move's player does not match the proposer",
+	TemplateProposerNotMovePlayer:         "you can only make this move for yourself",
 	TemplateNoCardHere:                    "there is no card at that index",
 	TemplateAlreadyRevealed:               "that card has already been revealed",
 	TemplateComponentPropNotCurrentPlayer: "the component's {prop} does not match the current player's {prop}",

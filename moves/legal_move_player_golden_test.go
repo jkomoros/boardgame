@@ -250,8 +250,8 @@ func (m *moveAnyPlayerActor) Apply(state boardgame.State) error { return nil }
 // move made for its own player that nothing ties to the turn
 // (moves.AnyPlayer): "player.X" and the "player." stack path must name the
 // player the imperative oracle would read, players[m.TargetPlayerIndex] once
-// AnyPlayer.Legal has passed (and filled an unset target in from the
-// proposer), whatever the current player is. That covers a turn-based phase
+// AnyPlayer.Legal has passed (an unset target having been filled in from the
+// proposer, as ProposeMove does), whatever the current player is. That covers a turn-based phase
 // played out of turn and an ObserverPlayerIndex gathering-style phase, the
 // two cases where reading the current player would pick the wrong player or
 // nobody.
@@ -285,6 +285,7 @@ func TestGoldenAnyPlayerMovePlayerIgnoresCurrentPlayer(t *testing.T) {
 			for _, proposer := range proposers {
 				move := game.MoveByName("Any Player Actor").(*moveAnyPlayerActor)
 				move.TargetPlayerIndex = target
+				boardgame.ApplyProposerDefaults(move, state, proposer)
 				if move.Legal(state, proposer) != nil {
 					continue
 				}

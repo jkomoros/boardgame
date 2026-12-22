@@ -560,6 +560,32 @@ var legalFixtureBuilders = map[string]func(t *testing.T) legalFixture{
 		}
 		return legalFixture{state: state, move: move, chest: game.Manager().Chest()}
 	},
+	// memoryTargetOutOfRange: memoryDefault, but move.TargetPlayerIndex is
+	// one past the last player -- for ProposerIsPlayerFromMove's
+	// out-of-bounds branch (it must not be advanced to some valid player).
+	"memoryTargetOutOfRange": func(t *testing.T) legalFixture {
+		game, state := newMemoryGame(t)
+		move := memoryMoveWithCardIndex(t, game, 0)
+		outOfRange := boardgame.PlayerIndex(len(state.ImmutablePlayerStates()))
+		if err := move.ReadSetter().SetPlayerIndexProp("TargetPlayerIndex", outOfRange); err != nil {
+			t.Fatalf("legal: setting TargetPlayerIndex: %v", err)
+		}
+		return legalFixture{state: state, move: move, chest: game.Manager().Chest()}
+	},
+	// memoryTargetInactive: memoryDefault (move.TargetPlayerIndex is 0), but
+	// player 0 is inactive -- ProposerIsPlayerFromMove names exactly the
+	// player the field holds, so it is not advanced to the next active one.
+	"memoryTargetInactive": func(t *testing.T) legalFixture {
+		game, state := newMemoryGame(t)
+		move := memoryMoveWithCardIndex(t, game, 0)
+		if err := move.ReadSetter().SetPlayerIndexProp("TargetPlayerIndex", 0); err != nil {
+			t.Fatalf("legal: setting TargetPlayerIndex: %v", err)
+		}
+		if err := state.PlayerStates()[0].ReadSetter().SetBoolProp("PlayerInactive", true); err != nil {
+			t.Fatalf("legal: setting PlayerInactive: %v", err)
+		}
+		return legalFixture{state: state, move: move, chest: game.Manager().Chest()}
+	},
 	// blackjackAllFinished: a fresh blackjack game with every active
 	// player's Stood forced to true (so AllActivePlayers(Any(Eliminated,
 	// Stood)) Passes for every one of them).

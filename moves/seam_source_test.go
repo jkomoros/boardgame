@@ -41,16 +41,18 @@ parsing every non-test moves/*.go file:
     skips. A type that guards but forgets to contribute would otherwise drop
     its check silently for every opted-in move.
 
-Default (the plan entry itself) and CurrentPlayer (whose own atom is the
+Default (the plan entry itself), CurrentPlayer (whose own atom is the
 catalog's proposerIsCurrentPlayer, verified by TestLegalChainStringFreeze)
-are the two documented exceptions.
+and AnyPlayer (whose own atoms are the catalog's proposerIsPlayerFromMove and
+playerBoolAt, verified against its frozen chain by seam_equivalence_test.go)
+are the three documented exceptions.
 
 TestFrameworkGuardAtomsAreRegistered then checks every atom named by a guard
 is registered by FrameworkConstructors, so a guard can never name a check no
 plan can evaluate.
 */
 
-var seamExemptTypes = map[string]bool{"Default": true, "CurrentPlayer": true}
+var seamExemptTypes = map[string]bool{"Default": true, "CurrentPlayer": true, "AnyPlayer": true}
 
 type seamMethod struct {
 	file string

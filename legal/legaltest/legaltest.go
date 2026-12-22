@@ -268,6 +268,9 @@ func Walk(t testing.TB, game *boardgame.Game, maxSteps int) int {
 			}
 			for _, proposer := range proposers {
 				move := game.MoveByName(proto.Info().Name())
+				// Judge the move as ProposeMove would: with its
+				// proposer-dependent defaults (an AnyPlayer target) filled.
+				boardgame.ApplyProposerDefaults(move, game.CurrentState(), proposer)
 				if move.Legal(game.CurrentState(), proposer) != nil {
 					continue
 				}

@@ -1115,6 +1115,11 @@ func (g *Game) applyMove(move Move, proposer PlayerIndex, isFixUp bool, recurseC
 	move.Info().timestamp = time.Now()
 	move.Info().version = versionToSet
 
+	// Propose-time defaults (ProposerDefaulter): fill in what the proposer
+	// implies before the move is judged, so Legal judges, Apply applies and
+	// storage records the same, defaulted move.
+	ApplyProposerDefaults(move, currentState, proposer)
+
 	if err := validateMoveChoiceInputDomain(move, currentState, proposer); err != nil {
 		return errors.NewFriendly(err.Error())
 	}

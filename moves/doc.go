@@ -306,7 +306,11 @@ legal. The client auto-renders appropriate UI when it detects these moves.
 [AnyPlayer] is the base move for self-selection. Like [CurrentPlayer], it has a
 TargetPlayerIndex, but it allows any seated player to propose the move for
 themselves (not just the current player). Use it for any move where the proposer
-acts on their own behalf during a simultaneous phase.
+acts on their own behalf during a simultaneous phase. Leave TargetPlayerIndex
+unset and it is filled in from the proposer when the move is proposed
+([boardgame.ProposerDefaulter]); Legal judges the move as given and never
+fills it in, so code that asks "may this player make this move?" before
+proposing it calls [boardgame.ApplyProposerDefaults] first.
 
 [AdminPlayer] embeds AnyPlayer and additionally requires that the proposer is
 the game administrator (the player whose [behaviors.GameAdministrator].IsAdmin
