@@ -50,8 +50,10 @@ func CountAny() ValidCounter {
 }
 
 // CountAll will return nil if currentCount is precisely the same length as
-// length. Equivalent to CountBetween(0,-1). Not to be confused with
-// CountInfinite; CountAll expects to see precisely all children matched.
+// length. Equivalent to CountExactly(length) -- note it is NOT equivalent to
+// CountBetween(0,-1), which also accepts any count below length. Not to be
+// confused with CountInfinite; CountAll expects to see precisely all children
+// matched.
 func CountAll() ValidCounter {
 	return allFunc
 }

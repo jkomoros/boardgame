@@ -117,9 +117,11 @@ type legalPlan struct {
 	// reads a "player.X" path, so the memo key must carry the resolved
 	// move player.
 	independentReadsMovePlayer bool
-	// specs is the serializable subset of the plan (every non-opaque
-	// predicate's originating spec shape), preserved for the ledger and
-	// wire format.
+	// specs is the full assembled spec list the plan was built from
+	// (contributed, then authored, minus suppressions), in evaluation order,
+	// preserved for the ledger and wire format. It is not filtered to the
+	// serializable predicates: the opaque CustomLegaler residue is not a spec
+	// at all but the separate custom tail.
 	specs []LegalSpec
 }
 
@@ -650,7 +652,7 @@ func assembleLegalSpecList(contributed, authored []LegalSpec, suppressions []str
 // the caller doesn't care about memoization (e.g. an isolated test that
 // never evaluates against a real *Game — see legalPlan.evaluate, which skips
 // the memo whenever ctx.State.Game() is nil regardless of moveName). specs is
-// the parallel serializable spec list.
+// the parallel, full assembled spec list (see legalPlan.specs).
 //
 // Invariant: the super-call into Default.Legal evaluates this plan exactly
 // once per Legal call. Supported framework types return after that super-call;
