@@ -2124,7 +2124,7 @@ func sortComponentsImpl(s Stack, less func(i, j ImmutableComponentInstance) bool
 	switch stack := s.(type) {
 	case *growableStack:
 		candidate := *stack
-		candidate.indexes = append([]int(nil), stack.indexes...)
+		candidate.indexes = append(make([]int, 0, len(stack.indexes)), stack.indexes...)
 		sort.Sort(&stackSorter{
 			stack: &candidate,
 			less:  less,
@@ -2136,7 +2136,7 @@ func sortComponentsImpl(s Stack, less func(i, j ImmutableComponentInstance) bool
 		stack.state().updateIndexForAllComponents(stack)
 	case *sizedStack:
 		candidate := *stack
-		candidate.indexes = append([]int(nil), stack.indexes...)
+		candidate.indexes = append(make([]int, 0, len(stack.indexes)), stack.indexes...)
 		sort.Sort(&stackSorter{
 			stack: &candidate,
 			less:  less,
