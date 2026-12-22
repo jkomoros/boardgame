@@ -30,11 +30,9 @@ For reusable choices, hidden-information reads, board collections, deadlines, an
 
 ## Status
 
-The library is currently relativley full-featured. Here are a few of the known gaps (and the issues that track their status):
+The library is currently relatively full-featured. Here are a few of the known gaps (and the issues that track their status):
 
-- **Support of Multiple Browsers** (Issue #394) Currently the web-app only fully works in Chrome, with support for animations in Safari, and with limited testing in other browsers
-- **More Contorl over Animations** (Issue #396) Currently moves that are applied one after another don't pause to allow animations to play
-- **Examples with a board** None of the example games in the main repo use a board, which means that tools aimed at board-based-games aren't fleshed out
+- **Support of Multiple Browsers** (Issue #394) The web app is developed and tested primarily in Chromium (the Playwright suites run only Chromium), with limited testing in other browsers
 - **Smooth Upgrading** (Issue #184) If you change the shape of the state objects in your game, there's currently no way to handle older versions of the game stored in your database.
 
 Many more small things are still rough or not implemented. Please file issues or comment on existing issues in the tracker for things you're missing!
@@ -51,4 +49,4 @@ piece without taking ownership of its transform. See the
 [animation effects guide](docs/animation-effects.md) and the working
 `examples/memory`, `examples/pig`, and `examples/debuganimations` renderers.
 
-**Lit 3 Migration (February 2026):** The frontend has been migrated from Polymer 3 to modern Lit 3 with TypeScript support. All example games have been updated. External games will need to be migrated - see [server/static/GAME_RENDERER_MIGRATION.md](server/static/GAME_RENDERER_MIGRATION.md) for a complete guide and [server/static/BREAKING_CHANGES.md](server/static/BREAKING_CHANGES.md) for breaking changes.
+**Lit 3 Migration (February 2026):** The frontend has been migrated from Polymer 3 to modern Lit 3 with TypeScript support. All example games have been updated. External games will need to be migrated - see [server/static/GAME_RENDERER_MIGRATION.md](server/static/GAME_RENDERER_MIGRATION.md) for a complete guide and [docs/history/BREAKING_CHANGES.md](docs/history/BREAKING_CHANGES.md) for breaking changes.

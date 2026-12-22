@@ -1,7 +1,6 @@
 {
 	"base": {
 		"defaultStorageType": "bolt",
-		"googleAnalytics": "UA-321674-10",
 		"firebase": {
 			"apiKey": "AIzaSyDi0hhBgLPbpJgprVCDzDkk8zuFpb9XadM",
 			"authDomain": "example-boardgame.firebaseapp.com",
@@ -17,7 +16,8 @@
 				"debuganimations",
 				"memory",
 				"pig",
-				"tictactoe"
+				"tictactoe",
+				"werewolf"
 			]
 		}
 	},

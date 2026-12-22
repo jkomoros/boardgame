@@ -8,7 +8,8 @@
 				"debuganimations",
 				"memory",
 				"pig",
-				"tictactoe"
+				"tictactoe",
+				"werewolf"
 			]
 		}
 	},

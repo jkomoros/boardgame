@@ -24,6 +24,7 @@ func defaultGamesNode() *GameNode {
 		"memory",
 		"pig",
 		"tictactoe",
+		"werewolf",
 	}
 
 	var fullList []string
@@ -69,7 +70,6 @@ func SampleStarterConfig(dirOrFile string) *Config {
 	base := &RawConfigMode{
 		ModeCommon: ModeCommon{
 			DefaultStorageType: "bolt",
-			GoogleAnalytics:    "UA-321674-10",
 			Firebase:           defaultFirebase.copy(),
 		},
 		Games: defaultGamesNode(),
