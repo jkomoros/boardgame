@@ -486,6 +486,13 @@ func (g *Game) MoveRecords(upToVersion int) []*MoveStorageRecord {
 		g.cachedHistoricalMoves = moves
 	}
 
+	//A version past the last move (the state under construction is one more
+	//than the game's) has no more records than the game does. Clamp rather
+	//than slice into the cache's spare capacity, or past it.
+	if upToVersion > len(g.cachedHistoricalMoves) {
+		upToVersion = len(g.cachedHistoricalMoves)
+	}
+
 	//g.cacheHistoricalMoves is 1-indexed, since there are no moves for
 	//version 1. Because go slice indexing is up to but not including upper
 	//bound, we can leave it as is to get the desired behavior.
