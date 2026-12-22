@@ -1271,7 +1271,10 @@ func (m *mergedStack) IDs() []string {
 				continue
 			}
 			for depth := 1; depth < len(m.stacks); depth++ {
-				if cachedIds[depth][i] != "" {
+				//A part resized since the overlap was built may be shorter
+				//than the first; Valid reports that, but reading it must
+				//not panic.
+				if i < len(cachedIds[depth]) && cachedIds[depth][i] != "" {
 					result[i] = cachedIds[depth][i]
 					break
 				}
