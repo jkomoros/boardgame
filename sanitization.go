@@ -612,6 +612,14 @@ func applyPolicy(policy Policy, input interface{}, propType PropertyType) interf
 
 	//Now we're left with len-properties.
 
+	if merged, ok := input.(ImmutableStack); ok && merged.MergedStack() != nil {
+		//A merged stack is a read-only view computed from its parts, which
+		//are properties of their own and are sanitized by their own
+		//policies; the view then shows whatever they show. It has nothing of
+		//its own to sanitize.
+		return input
+	}
+
 	stack := input.(Stack)
 
 	stack.applySanitizationPolicy(policy)

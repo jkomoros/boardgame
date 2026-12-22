@@ -129,3 +129,20 @@ func TestTransitiveDynamicVisibilityTerminatesOnCycle(t *testing.T) {
 		t.Error("B, held in visible A's dynamic stack, was not marked visible")
 	}
 }
+
+// TestSanitizeNonVisibleMergedStackPolicy covers a non-visible policy
+// returned for a merged stack, which previously panicked because a merged
+// stack is not a Stack. A merged stack is a view computed from its parts, so
+// its parts' policies decide what it shows.
+func TestSanitizeNonVisibleMergedStackPolicy(t *testing.T) {
+	st, _ := mergedSanitizationState(t)
+	(&sanitizationTestConfig{
+		Game: map[string]string{
+			"MyMergedStack": "hidden",
+		},
+	}).Install(st.Manager())
+
+	if _, err := sanitizeWithoutPanic(st, 0); err != nil {
+		t.Fatalf("sanitize: %v", err)
+	}
+}
