@@ -214,28 +214,26 @@ func (d *Default) ValidConfiguration(exampleState boardgame.State) error {
 	return nil
 }
 
-var titleCaseReplacer *strings.Replacer
+// titleCaseReplacer is built once, on first use, so concurrent managers
+// configuring their moves do not race to build it.
+var titleCaseReplacer = sync.OnceValue(func() *strings.Replacer {
+	var replacements []string
+
+	for r := 'A'; r <= 'Z'; r++ {
+		str := string(r)
+		replacements = append(replacements, str)
+		replacements = append(replacements, " "+str)
+	}
+
+	return strings.NewReplacer(replacements...)
+})
 
 // titleCaseToWords writes "ATitleCaseString" to "A Title Case String"
 func titleCaseToWords(in string) string {
 
 	//substantially recreated in boardgame-util/lib/codegen/enums.go
 
-	if titleCaseReplacer == nil {
-
-		var replacements []string
-
-		for r := 'A'; r <= 'Z'; r++ {
-			str := string(r)
-			replacements = append(replacements, str)
-			replacements = append(replacements, " "+str)
-		}
-
-		titleCaseReplacer = strings.NewReplacer(replacements...)
-
-	}
-
-	return strings.TrimSpace(titleCaseReplacer.Replace(in))
+	return strings.TrimSpace(titleCaseReplacer().Replace(in))
 
 }
 

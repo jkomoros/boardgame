@@ -25,20 +25,16 @@ type gameDelegate struct {
 	base.GameDelegate
 }
 
-var memoizedDelegateName string
+// delegateName is this package's name, which NewGameManager requires Name()
+// to return. It is computed once, when the package is initialized, so that
+// managers created concurrently read it without racing.
+var delegateName = func() string {
+	pathPieces := strings.Split(reflect.TypeFor[gameDelegate]().PkgPath(), "/")
+	return pathPieces[len(pathPieces)-1]
+}()
 
 func (g *gameDelegate) Name() string {
-
-	//If our package name and delegate.Name() don't match, NewGameManager will
-	//fail with an error. Given they have to be the same, we might as well
-	//just ensure they are actually the same, via a one-time reflection.
-
-	if memoizedDelegateName == "" {
-		pkgPath := reflect.ValueOf(g).Elem().Type().PkgPath()
-		pathPieces := strings.Split(pkgPath, "/")
-		memoizedDelegateName = pathPieces[len(pathPieces)-1]
-	}
-	return memoizedDelegateName
+	return delegateName
 }
 
 func (g *gameDelegate) Description() string {
@@ -301,8 +297,14 @@ func (g *gameDelegate) ConfigureAgents() []boardgame.Agent {
 	}
 }
 
-var revealCardMoveName string
-var hideCardMoveName string
+// The names of the reveal and hide moves, which the agent and Capture Cards
+// look up. They are constants, passed to WithMoveName below, rather than
+// package variables saved from each ConfigureMoves call: concurrent managers
+// all ran ConfigureMoves and raced to write them.
+const (
+	revealCardMoveName = "Reveal Card"
+	hideCardMoveName   = "Hide Cards"
+)
 
 func (g *gameDelegate) ConfigureMoves() []boardgame.MoveConfig {
 
@@ -310,6 +312,7 @@ func (g *gameDelegate) ConfigureMoves() []boardgame.MoveConfig {
 
 	revealCardConfig := auto.MustConfig(
 		new(moveRevealCard),
+		moves.WithMoveName(revealCardMoveName),
 		moves.WithChoices("CardIndex", moves.FromGameStack("HiddenCards")),
 		moves.WithHelpText("Reveals the card at the specified location"),
 		// Reveal Card IS moves.MoveComponentToSlot -- "move the card the
@@ -343,6 +346,7 @@ func (g *gameDelegate) ConfigureMoves() []boardgame.MoveConfig {
 
 	hideCardConfig := auto.MustConfig(
 		new(moveHideCards),
+		moves.WithMoveName(hideCardMoveName),
 		moves.WithHelpText("After the current player has revealed both cards and tried to memorize them, this move hides the cards so that play can continue to next player."),
 		// Declarative migration (Workstream 9 re-migration): Legal() is
 		// deleted (see moves.go); its two gates are now these preconditions,
@@ -357,11 +361,6 @@ func (g *gameDelegate) ConfigureMoves() []boardgame.MoveConfig {
 			legal.StackNotEmpty("game.VisibleCards").WithMessage("hide.no_cards_to_hide"),
 		),
 	)
-
-	//Save this name so agent can use it and we don't have to worry about
-	//string constants that change.
-	revealCardMoveName = revealCardConfig.Name()
-	hideCardMoveName = hideCardConfig.Name()
 
 	return moves.Add(
 		auto.MustConfig(

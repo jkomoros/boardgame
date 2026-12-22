@@ -399,14 +399,14 @@ type gameDelegate struct {
     base.GameDelegate  // Embed for default implementations
 }
 
+// Use reflection, once at package init, to match the package name
+var delegateName = func() string {
+    pathPieces := strings.Split(reflect.TypeFor[gameDelegate]().PkgPath(), "/")
+    return pathPieces[len(pathPieces)-1]
+}()
+
 func (g *gameDelegate) Name() string {
-    // Use reflection to match package name
-    if memoizedDelegateName == "" {
-        pkgPath := reflect.ValueOf(g).Elem().Type().PkgPath()
-        pathPieces := strings.Split(pkgPath, "/")
-        memoizedDelegateName = pathPieces[len(pathPieces)-1]
-    }
-    return memoizedDelegateName
+    return delegateName
 }
 
 func (g *gameDelegate) Description() string {
