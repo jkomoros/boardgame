@@ -675,7 +675,9 @@ func (g *Game) setUp(numPlayers int, variantValues map[string]string, agentNames
 		//We apply the move immediately. This ensures that when
 		//DelayedError resolves, all of the fix up moves have been
 		//applied.
-		if err := g.applyMove(move, AdminPlayerIndex, true, 0, selfInitiatorSentinel); err != nil {
+		//Set-up is the trigger here, so its first fix-up counts as the first
+		//of the maxRecurseCount allowed, exactly like a move's first fix-up.
+		if err := g.applyMove(move, AdminPlayerIndex, true, 1, selfInitiatorSentinel); err != nil {
 
 			if err == ErrTooManyFixUps {
 				return err
@@ -1050,6 +1052,13 @@ func (g *Game) applyMove(move Move, proposer PlayerIndex, isFixUp bool, recurseC
 
 	baseErr := errors.NewFriendly("The move could not be made")
 
+	//Refuse the fix-up that would exceed the cap before anything is
+	//committed: maxRecurseCount fix-ups may follow a move (or set-up), and the
+	//one after that is the evidence of a loop, not a version to keep.
+	if recurseCount > maxRecurseCount {
+		return ErrTooManyFixUps
+	}
+
 	versionToSet := g.version + 1
 
 	if !g.initalized {
@@ -1186,10 +1195,6 @@ func (g *Game) applyMove(move Move, proposer PlayerIndex, isFixUp bool, recurseC
 	//Expire the currentState cache only after the durable head advances.
 	g.cachedCurrentState = nil
 	newState.committed()
-
-	if recurseCount > maxRecurseCount {
-		return ErrTooManyFixUps
-	}
 
 	if g.finished {
 

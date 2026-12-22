@@ -767,6 +767,11 @@ func (g *GameManager) createGame(id, secretSalt string, numPlayers int, variantV
 	}
 
 	if err := result.setUp(numPlayers, variantValues, agentNames); err != nil {
+		//The game never started its main loop, so the resident copy must not
+		//be vended by ModifiableGame: a move proposed to it would wait
+		//forever. (Whatever setUp already saved stays in storage; storage has
+		//no way to delete a game.)
+		g.freezeGame(result)
 		return nil, err
 	}
 
