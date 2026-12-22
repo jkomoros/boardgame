@@ -279,7 +279,7 @@ All games with templates.
 
 ### Action Required
 
-Mechanical find-replace in templates (see GAME_RENDERER_MIGRATION.md for complete guide).
+Mechanical find-replace in templates (see [GAME_RENDERER_MIGRATION.md](../../server/static/GAME_RENDERER_MIGRATION.md) for complete guide).
 
 ---
 
@@ -463,7 +463,7 @@ These work via Polymer's compatibility layer. Future migrations may replace them
 **There is NO backward compatibility.** The old Polymer 3 renderers will not work with the new Lit 3 base renderer.
 
 **Options:**
-1. **Migrate your game** to Lit 3 (recommended - see GAME_RENDERER_MIGRATION.md)
+1. **Migrate your game** to Lit 3 (recommended - see [GAME_RENDERER_MIGRATION.md](../../server/static/GAME_RENDERER_MIGRATION.md))
 2. **Pin to old version** of boardgame library (not recommended)
 3. **Use old base renderer** (`.js` files still exist, but unmaintained)
 
@@ -500,7 +500,7 @@ All breaking changes were introduced in the following commits:
 
 ## Need Help?
 
-1. Check GAME_RENDERER_MIGRATION.md for complete migration patterns
+1. Check [GAME_RENDERER_MIGRATION.md](../../server/static/GAME_RENDERER_MIGRATION.md) for complete migration patterns
 2. Look at `examples/` directory for reference implementations
 3. File issues at: https://github.com/jkomoros/boardgame/issues
 
