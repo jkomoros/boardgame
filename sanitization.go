@@ -510,7 +510,12 @@ func transativelyMarkDynamicComponentsAsVisible(dynamicComponentValues map[strin
 					continue
 				}
 				deckName, deckIndex := c.Deck().Name(), c.DeckIndex()
-				//There can't possibly be a collision because each component may only be in a single stack at a time.
+				if visibleComponents[deckName][deckIndex] {
+					//Already visible, and so already queued (or explored).
+					//Without this check, components that hold each other in
+					//their dynamic stacks would be revisited forever.
+					continue
+				}
 				visibleComponents[deckName][deckIndex] = true
 				//Take note that there's another item to add to the queue to explore.
 				workItems = append(workItems, workItem{deckName, deckIndex})

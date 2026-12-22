@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+	"time"
 )
 
 // mergedSanitizationState returns a copy of the default test game's current
@@ -86,3 +87,45 @@ func TestSanitizeVisibleMergedStackOverHiddenPartsIsDeterministic(t *testing.T) 
 	}
 }
 
+// TestTransitiveDynamicVisibilityTerminatesOnCycle covers two components
+// whose dynamic values each hold the other in a stack. Spreading visibility
+// through dynamic stacks previously had no visited set, so once either was
+// marked visible it revisited them forever. (Through SanitizedForPlayer such
+// a cycle is not reachable from a top-level stack today, since each
+// component sits in exactly one stack; the walk is still made safe.)
+func TestTransitiveDynamicVisibilityTerminatesOnCycle(t *testing.T) {
+	game := testDefaultGame(t, true)
+	st, err := game.CurrentState().(*state).copy(false)
+	if err != nil {
+		t.Fatalf("copy state: %v", err)
+	}
+	gs, _ := concreteStates(st)
+
+	values := st.dynamicComponentValues["test"]
+	a := gs.DrawDeck.ComponentAt(0)
+	b := gs.DrawDeck.ComponentAt(1)
+	aIndex, bIndex := a.DeckIndex(), b.DeckIndex()
+	aStack := values[aIndex].(*testingComponentDynamic).Stack
+	bStack := values[bIndex].(*testingComponentDynamic).Stack
+	if err := a.MoveToNextSlot(bStack); err != nil {
+		t.Fatalf("move A into B's dynamic stack: %v", err)
+	}
+	if err := b.MoveToNextSlot(aStack); err != nil {
+		t.Fatalf("move B into A's dynamic stack: %v", err)
+	}
+
+	visible := map[string]map[int]bool{"test": {aIndex: true}}
+	done := make(chan struct{})
+	go func() {
+		transativelyMarkDynamicComponentsAsVisible(st.dynamicComponentValues, visible)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("transitive visibility marking did not terminate on a cycle")
+	}
+	if !visible["test"][bIndex] {
+		t.Error("B, held in visible A's dynamic stack, was not marked visible")
+	}
+}
