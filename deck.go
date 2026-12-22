@@ -2,6 +2,7 @@ package boardgame
 
 import (
 	"strconv"
+	"sync"
 
 	"github.com/jkomoros/boardgame/errors"
 )
@@ -38,8 +39,11 @@ type Deck struct {
 	//initalization, Components should be read-only.
 	components             []Component
 	genericValues          ComponentValues
-	vendedGenericComponent Component
-	//TODO: protect shadowComponents cache with mutex to make threadsafe.
+	//vendedGenericComponent is built on first use, under
+	//vendedGenericComponentOnce, so concurrent games sanitizing against this
+	//deck do not race to build it.
+	vendedGenericComponent     Component
+	vendedGenericComponentOnce sync.Once
 }
 
 const genericComponentSentinel = -2
@@ -160,7 +164,7 @@ func (d *Deck) SetGenericValues(v ComponentValues) {
 // GenericComponent, call SetGenericValues.
 func (d *Deck) GenericComponent() Component {
 
-	if d.vendedGenericComponent == nil {
+	d.vendedGenericComponentOnce.Do(func() {
 		shadow := &component{
 			deck:      d,
 			deckIndex: genericComponentSentinel,
@@ -172,7 +176,7 @@ func (d *Deck) GenericComponent() Component {
 		}
 
 		d.vendedGenericComponent = shadow
-	}
+	})
 
 	return d.vendedGenericComponent
 }

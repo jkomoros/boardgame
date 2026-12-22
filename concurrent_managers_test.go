@@ -30,3 +30,26 @@ func TestConcurrentManagersAndGames(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// TestDeckGenericComponentConcurrent asks a fresh deck for its generic
+// component from several goroutines at once. Run under -race: it was built
+// lazily with no guard (issue #168), and concurrent games sanitize against
+// one manager's decks.
+func TestDeckGenericComponentConcurrent(t *testing.T) {
+	deck := NewDeck()
+	results := make([]Component, 8)
+	var wg sync.WaitGroup
+	for i := range results {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			results[i] = deck.GenericComponent()
+		}()
+	}
+	wg.Wait()
+	for i, result := range results {
+		if result != results[0] {
+			t.Errorf("goroutine %d got a different generic component", i)
+		}
+	}
+}
