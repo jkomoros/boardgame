@@ -4,7 +4,7 @@
 
 This document tracks the incremental migration from Polymer 3 + old lit-element to modern Lit 3 with strict TypeScript.
 
-**Latest Update:** All game renderers and base renderer successfully migrated to Lit 3 + TypeScript. See [GAME_RENDERER_MIGRATION.md](./GAME_RENDERER_MIGRATION.md) for details.
+**Latest Update:** All game renderers and base renderer successfully migrated to Lit 3 + TypeScript. See [GAME_RENDERER_MIGRATION.md](../../server/static/GAME_RENDERER_MIGRATION.md) for details.
 
 ---
 

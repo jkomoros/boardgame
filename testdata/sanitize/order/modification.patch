@@ -33,10 +33,13 @@
 + 0
 @ ["Game","MyPlayerIndexSlice",2]
 - 2
-+ 0
++ -1
 @ ["Game","MyPlayerIndexSlice",1]
 - 1
-+ 0
++ -1
+@ ["Game","MyPlayerIndexSlice",0]
+- 0
++ -1
 @ ["Game","MyStringSlice",2]
 - "c"
 + ""

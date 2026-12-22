@@ -850,12 +850,33 @@ func (g *Game) Moves() []Move {
 		return nil
 	}
 
+	return g.movesBoundTo(g.CurrentState())
+}
+
+// MovesForState is like Moves, but sets each move's defaults against the
+// supplied immutable state instead of CurrentState, so evaluating them against
+// that state (for example a historical version) sees moves bound to it. The
+// state is expected to belong to this game; nil is returned otherwise.
+func (g *Game) MovesForState(state ImmutableState) []Move {
+
+	if !g.initalized {
+		return nil
+	}
+	if state == nil || state.Game() != g {
+		return nil
+	}
+
+	return g.movesBoundTo(state)
+}
+
+func (g *Game) movesBoundTo(state ImmutableState) []Move {
+
 	types := g.manager.moveTypes()
 
 	result := make([]Move, len(types))
 
 	for i, moveType := range types {
-		result[i] = moveType.NewMove(g.CurrentState())
+		result[i] = moveType.NewMove(state)
 	}
 	return result
 }

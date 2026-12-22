@@ -317,7 +317,7 @@ npm run test:e2e
 - ✅ Create and play a game
 - ✅ Test the Material Design 3 UI
 - ✅ Test animations with state changes
-- 📝 Build your own game (see [TUTORIAL.md](TUTORIAL.md))
+- 📝 Build your own game (see [TUTORIAL.md](../../TUTORIAL.md))
 
 ## Configuration Reference
 
@@ -372,6 +372,6 @@ Full config file template with all options:
 
 ## Need Help?
 
-- Check the [README.md](README.md) for more info
-- See the [TUTORIAL.md](TUTORIAL.md) for a complete walkthrough
+- Check the [README.md](../../README.md) for more info
+- See the [TUTORIAL.md](../../TUTORIAL.md) for a complete walkthrough
 - File issues at the GitHub repo if you encounter problems

@@ -231,6 +231,20 @@ func (t *testMergedStackWithConflictingTags) ReadSetConfigurer() PropertyReadSet
 	return getDefaultReadSetConfigurer(t)
 }
 
+type testMergedStackWithSanitizeTag struct {
+	First  Stack
+	Second Stack
+	Cards  MergedStack `concatenate:"First,Second" sanitize:"len"`
+}
+
+func (t *testMergedStackWithSanitizeTag) Reader() PropertyReader { return getDefaultReader(t) }
+func (t *testMergedStackWithSanitizeTag) ReadSetter() PropertyReadSetter {
+	return getDefaultReadSetter(t)
+}
+func (t *testMergedStackWithSanitizeTag) ReadSetConfigurer() PropertyReadSetConfigurer {
+	return getDefaultReadSetConfigurer(t)
+}
+
 type testStackWithConcreteAndMergedTags struct {
 	First Stack
 	Cards Stack `stack:"test" concatenate:"First"`
@@ -345,6 +359,7 @@ func TestStructInflaterRejectsContradictoryStackTags(t *testing.T) {
 		{"sized field with growable tag", new(testSizedStackWithGrowableTag), "declared as SizedStack"},
 		{"both concrete tags", new(testStackWithConflictingConcreteTags), "both stack and sizedstack"},
 		{"both merged tags", new(testMergedStackWithConflictingTags), "both concatenate and overlap"},
+		{"merged stack with sanitize policy", new(testMergedStackWithSanitizeTag), "merged stack with a non-visible sanitization policy"},
 		{"concrete and merged tags", new(testStackWithConcreteAndMergedTags), "mixed concrete stack tag"},
 		{"stack tag on scalar", new(testNonStackWithStackTag), "not a Stack or Board property"},
 		{"board missing board tag", new(testBoardWithoutBoardTag), "no board struct tag"},

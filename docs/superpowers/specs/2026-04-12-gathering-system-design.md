@@ -740,4 +740,4 @@ func (g *gameDelegate) ConfigureMoves() []boardgame.MoveConfig {
 3. Convert one example game to demonstrate the pattern
 
 ### Phase 5: Test against PRD scenarios
-Verify coverage of all 26 scenarios in `GATHERING_PRD.md`.
+Verify coverage of all 26 scenarios in [2026-04-12-gathering-scenario-catalog.md](2026-04-12-gathering-scenario-catalog.md).

@@ -149,6 +149,14 @@ func newStructInflater(exampleObj Reader, illegalTypes map[PropertyType]bool, ch
 			return nil, err
 		}
 
+		if structTags[concatenateStructTag] != "" || structTags[overlapStructTag] != "" {
+			for group, policy := range sanitizationPolicy[propName] {
+				if policy != PolicyVisible {
+					return nil, errors.New(propName + " is a merged stack with a non-visible sanitization policy for group " + group + "; a merged stack is a view of its parts, so sanitize the parts instead")
+				}
+			}
+		}
+
 		switch propType {
 		case TypeStack, TypeBoard:
 			var boardEnum enum.Enum
