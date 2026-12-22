@@ -175,14 +175,6 @@ func (e *StaleVersionError) Error() string {
 	return "move proposal used stale game version " + strconv.Itoa(e.Expected) + "; current version is " + strconv.Itoa(e.Actual)
 }
 
-var defaultStringRand *rand.Rand
-
-func init() {
-
-	defaultStringRand = rand.New(rand.NewSource(time.Now().UTC().UnixNano()))
-
-}
-
 const randomStringChars = "ABCDEF0123456789"
 
 // randomString returns a random string of the given length. If rand is not
@@ -190,12 +182,16 @@ const randomStringChars = "ABCDEF0123456789"
 func randomString(length int, rnd *rand.Rand) string {
 	var result = ""
 
-	if rnd == nil {
-		rnd = defaultStringRand
+	//The package-level math/rand functions are safe for concurrent use; a
+	//shared *rand.Rand is not, and games are created concurrently (by one
+	//manager's callers, or by several managers).
+	intn := rand.Intn
+	if rnd != nil {
+		intn = rnd.Intn
 	}
 
 	for len(result) < length {
-		result += string(randomStringChars[rnd.Intn(len(randomStringChars))])
+		result += string(randomStringChars[intn(len(randomStringChars))])
 	}
 
 	return result

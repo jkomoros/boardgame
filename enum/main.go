@@ -251,6 +251,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 )
 
 // EnumKey is a defined type based on int, used for all enum values (keys).
@@ -271,7 +272,7 @@ const rangedValueSeparator = "_"
 // create one in your package, add enums to it during initalization, and then use
 // it for all managers you create.
 type Set struct {
-	finished bool
+	finished atomic.Bool
 	enums    map[string]Enum
 }
 
@@ -599,8 +600,7 @@ func (e *enumSlice) UnmarshalJSON(blob []byte) error {
 // package and create the set during initalization.
 func NewSet() *Set {
 	return &Set{
-		false,
-		make(map[string]Enum),
+		enums: make(map[string]Enum),
 	}
 }
 
@@ -635,7 +635,7 @@ func CombineSets(sets ...*Set) (*Set, error) {
 // calls do nothing. ComponenChest automatically calls Finish() on the set you
 // pass it.
 func (e *Set) Finish() {
-	e.finished = true
+	e.finished.Store(true)
 }
 
 // MarshalJSON marshals the enum set in a form appropriate for being transmitted
@@ -699,7 +699,7 @@ or if any key in the map is not a valid value for that enum.
 */
 func (e *Set) SetPresentation(enumName string, presentation map[EnumKey]Presentation) error {
 
-	if e.finished {
+	if e.finished.Load() {
 		return errors.New("the set has been finished so presentation can no longer be set")
 	}
 
@@ -851,7 +851,7 @@ func (e *Set) addEnumImpl(enumName string, values map[EnumKey]string) (*enum, er
 
 func (e *Set) addEnum(enumName string, enum Enum) error {
 
-	if e.finished {
+	if e.finished.Load() {
 		return errors.New("The set has been finished so no more enums can be added")
 	}
 
