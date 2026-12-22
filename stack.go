@@ -1283,7 +1283,9 @@ func (m *mergedStack) IDs() []string {
 		return result
 	}
 
-	var result []string
+	//Not a nil slice, so an empty concatenation marshals as [] like every
+	//other stack, not null.
+	result := make([]string, 0, m.Len())
 
 	for _, ids := range cachedIds {
 		result = append(result, ids...)
