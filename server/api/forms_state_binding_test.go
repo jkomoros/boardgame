@@ -56,3 +56,30 @@ func TestGenerateFormsWithLegalityBindsMovesToTheEvaluatedState(t *testing.T) {
 		}
 	}
 }
+
+// TestFormFieldsAreSortedByName covers moveForm.Fields, which used to follow
+// Go map iteration order and so changed between otherwise identical
+// responses.
+func TestFormFieldsAreSortedByName(t *testing.T) {
+	manager, err := boardgame.NewGameManager(tictactoe.NewDelegate(), newLegalLedgerStorage())
+	if err != nil {
+		t.Fatal(err)
+	}
+	game, err := manager.NewDefaultGame()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, move := range game.Moves() {
+		if len(move.ReadSetter().Props()) < 2 {
+			continue
+		}
+		for run := 0; run < 32; run++ {
+			fields := formFields(move)
+			for i := 1; i < len(fields); i++ {
+				if fields[i-1].Name >= fields[i].Name {
+					t.Fatalf("%s fields not sorted by name: %q before %q", move.Info().Name(), fields[i-1].Name, fields[i].Name)
+				}
+			}
+		}
+	}
+}

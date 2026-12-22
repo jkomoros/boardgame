@@ -115,8 +115,17 @@ func ResolveMoveInputFields(move Move) ([]MoveInputField, error) {
 		byName[field.Name] = field
 	}
 
+	//Walk the properties in name order, so which field an error names does
+	//not depend on map iteration order.
+	names := make([]string, 0, len(props))
+	for name := range props {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
 	result := make([]MoveInputField, 0, len(props))
-	for name, propType := range props {
+	for _, name := range names {
+		propType := props[name]
 		field, configured := byName[name]
 		if !configured {
 			field = MoveInputField{Name: name, Disposition: MoveInputRequired}
@@ -139,7 +148,6 @@ func ResolveMoveInputFields(move Move) ([]MoveInputField, error) {
 		result = append(result, field)
 	}
 
-	sort.Slice(result, func(i, j int) bool { return result[i].Name < result[j].Name })
 	return result, nil
 }
 

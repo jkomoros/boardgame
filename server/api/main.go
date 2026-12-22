@@ -2429,7 +2429,18 @@ func formFields(move boardgame.Move) []*moveFormField {
 
 	var result []*moveFormField
 
-	for fieldName, fieldType := range move.ReadSetter().Props() {
+	props := move.ReadSetter().Props()
+
+	//In name order: ranging the map directly made the wire order change
+	//between otherwise identical responses.
+	fieldNames := make([]string, 0, len(props))
+	for fieldName := range props {
+		fieldNames = append(fieldNames, fieldName)
+	}
+	sort.Strings(fieldNames)
+
+	for _, fieldName := range fieldNames {
+		fieldType := props[fieldName]
 
 		val, _ := move.ReadSetter().Prop(fieldName)
 
