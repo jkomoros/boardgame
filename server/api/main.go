@@ -2215,7 +2215,14 @@ func (s *Server) generateForms(game *boardgame.Game) []*moveForm {
 func (s *Server) generateFormsWithLegality(game *boardgame.Game, state boardgame.ImmutableState, playerIndex boardgame.PlayerIndex) []*moveForm {
 	var result []*moveForm
 
-	for _, move := range game.Moves() {
+	//Bind the moves to the state their legality is evaluated against, which
+	//is not always the head (first-load /info may return state 0).
+	moves := game.MovesForState(state)
+	if moves == nil {
+		moves = game.Moves()
+	}
+
+	for _, move := range moves {
 		if base.IsFixUp(move) {
 			continue
 		}
@@ -2422,7 +2429,18 @@ func formFields(move boardgame.Move) []*moveFormField {
 
 	var result []*moveFormField
 
-	for fieldName, fieldType := range move.ReadSetter().Props() {
+	props := move.ReadSetter().Props()
+
+	//In name order: ranging the map directly made the wire order change
+	//between otherwise identical responses.
+	fieldNames := make([]string, 0, len(props))
+	for fieldName := range props {
+		fieldNames = append(fieldNames, fieldName)
+	}
+	sort.Strings(fieldNames)
+
+	for _, fieldName := range fieldNames {
+		fieldType := props[fieldName]
 
 		val, _ := move.ReadSetter().Prop(fieldName)
 

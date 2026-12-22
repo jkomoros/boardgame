@@ -1271,7 +1271,10 @@ func (m *mergedStack) IDs() []string {
 				continue
 			}
 			for depth := 1; depth < len(m.stacks); depth++ {
-				if cachedIds[depth][i] != "" {
+				//A part resized since the overlap was built may be shorter
+				//than the first; Valid reports that, but reading it must
+				//not panic.
+				if i < len(cachedIds[depth]) && cachedIds[depth][i] != "" {
 					result[i] = cachedIds[depth][i]
 					break
 				}
@@ -1280,7 +1283,9 @@ func (m *mergedStack) IDs() []string {
 		return result
 	}
 
-	var result []string
+	//Not a nil slice, so an empty concatenation marshals as [] like every
+	//other stack, not null.
+	result := make([]string, 0, m.Len())
 
 	for _, ids := range cachedIds {
 		result = append(result, ids...)
@@ -2119,7 +2124,7 @@ func sortComponentsImpl(s Stack, less func(i, j ImmutableComponentInstance) bool
 	switch stack := s.(type) {
 	case *growableStack:
 		candidate := *stack
-		candidate.indexes = append([]int(nil), stack.indexes...)
+		candidate.indexes = append(make([]int, 0, len(stack.indexes)), stack.indexes...)
 		sort.Sort(&stackSorter{
 			stack: &candidate,
 			less:  less,
@@ -2131,7 +2136,7 @@ func sortComponentsImpl(s Stack, less func(i, j ImmutableComponentInstance) bool
 		stack.state().updateIndexForAllComponents(stack)
 	case *sizedStack:
 		candidate := *stack
-		candidate.indexes = append([]int(nil), stack.indexes...)
+		candidate.indexes = append(make([]int, 0, len(stack.indexes)), stack.indexes...)
 		sort.Sort(&stackSorter{
 			stack: &candidate,
 			less:  less,
@@ -2605,6 +2610,12 @@ func (s *sizedStack) ContractSize(newSize int) error {
 	}
 
 	s.size = newSize
+
+	//Removing an empty slot shifts every component to its right, so their
+	//entries in the state's component index are now stale.
+	if s.state() != nil {
+		s.state().updateIndexForAllComponents(s)
+	}
 
 	return nil
 

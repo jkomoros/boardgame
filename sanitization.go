@@ -413,14 +413,18 @@ func sanitizeStateObj(readSetConfigurer PropertyReadSetConfigurer, transformatio
 
 			for _, stack := range stacks {
 
-				if _, ok := visibleDynamic[stack.Deck().Name()]; ok {
-					for _, c := range stack.ImmutableComponents() {
-						if c == nil {
-							continue
-						}
-						visibleDynamic[c.Deck().Name()][c.DeckIndex()] = true
-					}
+				if stack.MergedStack() != nil {
+					//A merged stack is a view over its parts, which are
+					//properties of their own with their own policies. Every
+					//component it shows lives in one of those parts, so the
+					//parts alone decide whether its dynamic values are
+					//visible. Reading through the view here would depend on
+					//whether the parts had been sanitized yet, which depends
+					//on map iteration order.
+					continue
 				}
+
+				markComponentsDynamicVisible(stack, visibleDynamic)
 			}
 		}
 
@@ -428,6 +432,32 @@ func sanitizeStateObj(readSetConfigurer PropertyReadSetConfigurer, transformatio
 
 	return nil
 
+}
+
+// dynamicVisibilityTrackable reports whether c is a real component of a deck
+// whose dynamic values are being tracked in visibleDynamic. Empty slots and
+// generic components (which a sanitized stack yields, with a negative deck
+// index) are not.
+func dynamicVisibilityTrackable(c ImmutableComponentInstance, visibleDynamic map[string]map[int]bool) bool {
+	if c == nil || c.Deck() == nil || c.DeckIndex() < 0 {
+		return false
+	}
+	_, ok := visibleDynamic[c.Deck().Name()]
+	return ok
+}
+
+// markComponentsDynamicVisible records every real component in stack as
+// having visible dynamic values.
+func markComponentsDynamicVisible(stack ImmutableStack, visibleDynamic map[string]map[int]bool) {
+	if _, ok := visibleDynamic[stack.Deck().Name()]; !ok {
+		return
+	}
+	for _, c := range stack.ImmutableComponents() {
+		if !dynamicVisibilityTrackable(c, visibleDynamic) {
+			continue
+		}
+		visibleDynamic[c.Deck().Name()][c.DeckIndex()] = true
+	}
 }
 
 // transitivelyMarkDynamicComponentsAsVisible expands which
@@ -476,13 +506,19 @@ func transativelyMarkDynamicComponentsAsVisible(dynamicComponentValues map[strin
 
 			//Ok, if we get to here then we have a stack with items in a deck that does have dynamic values.
 			for _, c := range stack.ImmutableComponents() {
-				if c == nil {
+				if !dynamicVisibilityTrackable(c, visibleComponents) {
 					continue
 				}
-				//There can't possibly be a collision because each component may only be in a single stack at a time.
-				visibleComponents[c.Deck().Name()][c.DeckIndex()] = true
+				deckName, deckIndex := c.Deck().Name(), c.DeckIndex()
+				if visibleComponents[deckName][deckIndex] {
+					//Already visible, and so already queued (or explored).
+					//Without this check, components that hold each other in
+					//their dynamic stacks would be revisited forever.
+					continue
+				}
+				visibleComponents[deckName][deckIndex] = true
 				//Take note that there's another item to add to the queue to explore.
-				workItems = append(workItems, workItem{c.Deck().Name(), c.DeckIndex()})
+				workItems = append(workItems, workItem{deckName, deckIndex})
 			}
 		}
 
@@ -545,7 +581,9 @@ func applyPolicy(policy Policy, input interface{}, propType PropertyType) interf
 	case TypeString:
 		return ""
 	case TypePlayerIndex:
-		return PlayerIndex(0)
+		//Not 0, which names a real player; ObserverPlayerIndex is the
+		//framework's "no player in particular".
+		return ObserverPlayerIndex
 	case TypeTimer:
 		return NewTimer()
 	case TypeEnum:
@@ -575,6 +613,14 @@ func applyPolicy(policy Policy, input interface{}, propType PropertyType) interf
 	}
 
 	//Now we're left with len-properties.
+
+	if merged, ok := input.(ImmutableStack); ok && merged.MergedStack() != nil {
+		//A merged stack is a read-only view computed from its parts, which
+		//are properties of their own and are sanitized by their own
+		//policies; the view then shows whatever they show. It has nothing of
+		//its own to sanitize.
+		return input
+	}
 
 	stack := input.(Stack)
 
@@ -654,12 +700,12 @@ func applySanitizationPolicyPlayerIndexSlice(policy Policy, input []PlayerIndex)
 	}
 
 	if policy == PolicyLen || policy == PolicyOrder {
-		return make([]PlayerIndex, len(input))
+		return hiddenPlayerIndexes(len(input))
 	}
 
 	if policy == PolicyNonEmpty {
 		if len(input) > 0 {
-			return make([]PlayerIndex, 1)
+			return hiddenPlayerIndexes(1)
 		}
 		return make([]PlayerIndex, 0)
 	}
@@ -667,6 +713,16 @@ func applySanitizationPolicyPlayerIndexSlice(policy Policy, input []PlayerIndex)
 	//if we get to here it's either PolicyHidden, or an unknown policy. If the
 	//latter, it's better to fail by being restrictive.
 	return make([]PlayerIndex, 0)
+}
+
+// hiddenPlayerIndexes returns n hidden player indexes. Each is
+// ObserverPlayerIndex rather than the zero value, which would name player 0.
+func hiddenPlayerIndexes(n int) []PlayerIndex {
+	result := make([]PlayerIndex, n)
+	for i := range result {
+		result[i] = ObserverPlayerIndex
+	}
+	return result
 }
 
 func applySanitizationPolicyEnumSlice(policy Policy, input enum.EnumSlice) enum.EnumSlice {

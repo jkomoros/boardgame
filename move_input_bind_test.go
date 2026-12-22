@@ -52,3 +52,25 @@ func TestMoveWithInputUsesCreatorContract(t *testing.T) {
 		t.Fatalf("creator binder exposed engine-owned fix-up: move=%T err=%v", move, err)
 	}
 }
+
+// TestMoveWithInputReportsFieldErrorsDeterministically covers input with
+// several unaccepted fields. Which one the error named used to depend on map
+// iteration order; it is now the first by name.
+func TestMoveWithInputReportsFieldErrorsDeterministically(t *testing.T) {
+	manager, err := boardgame.NewGameManager(gameMemory.NewDelegate(), memory.NewStorageManager())
+	if err != nil {
+		t.Fatal(err)
+	}
+	game, err := manager.NewDefaultGame()
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := map[string]interface{}{"CardIndex": 0, "Zeta": 1, "Alpha": 1, "Mu": 1, "TargetPlayerIndex": 1}
+	want := `move "Reveal Card" does not accept creator field "Alpha"`
+	for run := 0; run < 32; run++ {
+		_, err := game.MoveWithInput("Reveal Card", input)
+		if err == nil || err.Error() != want {
+			t.Fatalf("run %d: error = %v; want %s", run, err, want)
+		}
+	}
+}
