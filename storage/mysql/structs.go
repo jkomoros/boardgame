@@ -105,6 +105,9 @@ type moveStorageRecord struct {
 	Proposer  int64
 	Name      string `db:",size:128"`
 	Blob      string `db:",size:100000"`
+	// Revision is boardgame.MoveStorageRecord.Revision, the stored revision
+	// the record was written at. Rows from before migration 0026 read as 0.
+	Revision int64
 }
 
 type playerStorageRecord struct {
@@ -459,6 +462,7 @@ func (m *moveStorageRecord) ToStorageRecord() *boardgame.MoveStorageRecord {
 		Proposer:  boardgame.PlayerIndex(m.Proposer),
 		Timestamp: time.Unix(0, m.Timestamp),
 		Blob:      []byte(m.Blob),
+		Revision:  int(m.Revision),
 	}
 }
 
@@ -472,6 +476,7 @@ func newMoveStorageRecord(gameID string, version int, record *boardgame.MoveStor
 		Phase:     int64(record.Phase),
 		Proposer:  int64(record.Proposer),
 		Blob:      string(record.Blob),
+		Revision:  int64(record.Revision),
 	}
 }
 
