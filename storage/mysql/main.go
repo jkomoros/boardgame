@@ -208,7 +208,7 @@ func (s *StorageManager) TimerWakeups(gameName string) ([]boardgame.TimerWakeup,
 		GameID string
 		Blob   string
 	}
-	_, err := s.dbMap.Select(&records, "select g.ID as GameID, s.Blob as Blob from "+tableGames+
+	_, err := s.dbMap.Select(&records, "select g.ID as GameID, s.`Blob` as `Blob` from "+tableGames+
 		" g join "+tableStates+" s on s.GameID = g.ID and s.Version = g.Version where g.Name = ? and g.Finished = 0", gameName)
 	if err != nil && err != sql.ErrNoRows {
 		return nil, errors.New("Couldn't discover durable timers: " + err.Error())
