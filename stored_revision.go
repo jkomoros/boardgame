@@ -82,6 +82,68 @@ type StoredRevisions interface {
 // to the engine: move such a value between keys whole, but do not rewrite it.
 type RawProperties map[string]json.RawMessage
 
+// RawBoardFromStacks assembles the stored value of a Board property from the
+// stored values of the stacks that become its spaces, in board order. It is
+// for a migration that gathers separate Stack properties into one Board:
+//
+//	board, err := boardgame.RawBoardFromStacks(raw.Game["PileA"], raw.Game["PileB"])
+//	if err != nil {
+//		return err
+//	}
+//	raw.Game["Piles"] = board
+//	delete(raw.Game, "PileA")
+//	delete(raw.Game, "PileB")
+//
+// It is the first of the engine-owned migration helpers: the encoding of a
+// board is the engine's, so a migration asks for one rather than writing it.
+//
+// Every value must be the stored value of a Stack property (growable, with or
+// without a maximum size), all of the same deck. The stored value of a
+// SizedStack is refused: a board's spaces are growable stacks, and a sized
+// stack's empty slots have no meaning in one. There must be exactly as many
+// stacks as the Board property has spaces, or the migrated state will not
+// load.
+//
+// The result is positional, and carries no enum keys. A Board declared with an
+// enum takes its spaces in the order of the enum's values, the same order
+// SpaceAt uses, and records its keys the next time the game is stored.
+func RawBoardFromStacks(stacks ...json.RawMessage) (json.RawMessage, error) {
+	if len(stacks) == 0 {
+		return nil, stderrors.New("a board needs at least one stack")
+	}
+	spaces := make([]json.RawMessage, len(stacks))
+	deck := ""
+	for i, stack := range stacks {
+		if len(stack) == 0 {
+			return nil, fmt.Errorf("stack %d has no stored value", i)
+		}
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(stack, &fields); err != nil || fields == nil {
+			return nil, fmt.Errorf("stack %d is not the stored value of a stack", i)
+		}
+		if _, ok := fields["Indexes"]; !ok {
+			return nil, fmt.Errorf("stack %d is not the stored value of a stack", i)
+		}
+		var decoded stackJSONObj
+		if err := json.Unmarshal(stack, &decoded); err != nil {
+			return nil, fmt.Errorf("stack %d is not the stored value of a stack: %w", i, err)
+		}
+		if decoded.Deck == "" {
+			return nil, fmt.Errorf("stack %d is not the stored value of a stack: it names no deck", i)
+		}
+		if decoded.Size != 0 {
+			return nil, fmt.Errorf("stack %d is the stored value of a SizedStack, which cannot be a board space", i)
+		}
+		if i == 0 {
+			deck = decoded.Deck
+		} else if decoded.Deck != deck {
+			return nil, fmt.Errorf("stack %d is of deck %q but stack 0 is of deck %q", i, decoded.Deck, deck)
+		}
+		spaces[i] = append(json.RawMessage(nil), stack...)
+	}
+	return json.Marshal(&boardJSONObj{Spaces: spaces})
+}
+
 // RawState is the game-owned part of one stored state, handed to
 // StoredRevisions.MigrateState. Nothing else in the stored state is exposed.
 type RawState struct {

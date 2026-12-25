@@ -120,6 +120,23 @@ A migration edits the stored JSON of the properties you own (`raw.Game`,
 `raw.Players[i]`, `raw.Components[deck][i]`, `move.Properties`) and passes
 everything it does not mention through. Old revisions need no structs.
 
+Where a change needs an encoding the engine owns, ask the engine for it. The
+first such helper gathers separate `Stack` properties into one `Board`:
+
+```go
+board, err := boardgame.RawBoardFromStacks(raw.Game["PileA"], raw.Game["PileB"])
+if err != nil {
+	return err
+}
+raw.Game["Piles"] = board
+delete(raw.Game, "PileA")
+delete(raw.Game, "PileB")
+```
+
+It takes the stored values of growable stacks of one deck, in board order, and
+refuses a `SizedStack`. A board declared with an enum takes them in the order of
+the enum's values.
+
 Everything the binary stores is stamped with `StoredRevision`. On every load an
 older record is upgraded one step at a time, in memory, before your structs see
 it; a record from a newer binary is refused with a
@@ -145,7 +162,8 @@ Not supported yet, because these cut across encodings the engine owns:
   stored game. That load fails instead of losing the timer; removing one that
   is idle is fine.
 - Rewriting the inside of an engine value (a stack, board, enum or timer).
-  Move such a value between keys whole.
+  Move such a value between keys whole, or use an engine helper such as
+  `RawBoardFromStacks`.
 
 Migrations make old data readable. They do not make old moves legal under new
 rules; stored games are never replayed from their moves.
