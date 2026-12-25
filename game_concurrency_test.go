@@ -88,9 +88,12 @@ func TestCurrentStateDoesNotServeStateCachedForAnOlderHead(t *testing.T) {
 	}
 }
 
-// Every read accessor of a resident, modifiable game is called from several
-// goroutines while its main loop applies moves. Run under -race this is the
-// test of the concurrency contract documented on Game.
+// The accessors Game documents as safe from any goroutine are called from
+// several while the main loop applies moves. Run under -race this is the test
+// of that contract. It deliberately looks inside private states only (State,
+// never the shared one CurrentState returns), which is what the contract tells
+// off-loop readers to do. Moves are gated on reader progress, so the readers
+// cannot sit the whole game out.
 func TestGameReadSurfaceIsSafeOffTheMainLoop(t *testing.T) {
 	game := testDefaultGame(t, false)
 
@@ -99,11 +102,13 @@ func TestGameReadSurfaceIsSafeOffTheMainLoop(t *testing.T) {
 
 	stop := make(chan struct{})
 	failures := make(chan string, readers)
+	var iterations [readers]atomic.Int64
+	var versionsSeen [readers]atomic.Int64
 	var wg sync.WaitGroup
 
 	for i := 0; i < readers; i++ {
 		wg.Add(1)
-		go func() {
+		go func(reader int) {
 			defer wg.Done()
 			fail := func(msg string) {
 				select {
@@ -111,7 +116,7 @@ func TestGameReadSurfaceIsSafeOffTheMainLoop(t *testing.T) {
 				default:
 				}
 			}
-			lastVersion := 0
+			lastVersion := -1
 			for {
 				select {
 				case <-stop:
@@ -124,38 +129,59 @@ func TestGameReadSurfaceIsSafeOffTheMainLoop(t *testing.T) {
 					fail("Version() went backwards")
 					return
 				}
+				if before > lastVersion {
+					versionsSeen[reader].Add(1)
+				}
 				lastVersion = before
 
-				state := game.CurrentState()
+				//The call is safe and must name a head that was current
+				//during it; what it returns is shared, so only its version,
+				//which never changes, is read here.
+				shared := game.CurrentState()
 				after := game.Version()
-				if state == nil {
+				if shared == nil {
 					fail("CurrentState() was nil for a published head")
 					return
 				}
-				if state.Version() < before || state.Version() > after {
+				if shared.Version() < before || shared.Version() > after {
 					fail("CurrentState() returned a version that was not the head at any point during the call")
 					return
 				}
-				gameState, _ := concreteStates(state)
-				_ = gameState.CurrentPlayer
+
+				private := game.State(before)
+				if private == nil || private.Version() != before {
+					fail("State(v) failed for a published version")
+					return
+				}
+				gameState, _ := concreteStates(private)
+				if card := gameState.DrawDeck.ComponentAt(0); card != nil {
+					if _, _, err := card.ImmutableInstance(private).ContainingImmutableStack(); err != nil {
+						fail("ContainingImmutableStack on a private state: " + err.Error())
+						return
+					}
+				}
+				if _, err := game.JSONForPlayer(AdminPlayerIndex, private); err != nil {
+					fail("JSONForPlayer: " + err.Error())
+					return
+				}
+				if game.MovesForState(private) == nil {
+					fail("MovesForState() was nil")
+					return
+				}
 
 				_ = game.Finished()
 				_ = game.Winners()
 				_ = game.Modified()
+				_ = game.Created()
 				_ = game.Frozen()
 				_ = game.AtProposalFrontier()
+				_ = game.NumPlayers()
+				_ = game.Agents()
+				_ = game.Variant()
 
 				record := game.StorageRecord()
 				if record.Version < before {
 					fail("StorageRecord() was older than a head already read")
-					return
-				}
-				if old := game.State(before); old == nil || old.Version() != before {
-					fail("State(v) failed for a published version")
-					return
-				}
-				if _, err := game.JSONForPlayer(AdminPlayerIndex, nil); err != nil {
-					fail("JSONForPlayer: " + err.Error())
 					return
 				}
 				records := game.MoveRecords(0)
@@ -169,17 +195,45 @@ func TestGameReadSurfaceIsSafeOffTheMainLoop(t *testing.T) {
 						return
 					}
 				}
-				if game.Moves() == nil {
-					fail("Moves() was nil")
+				if _, err := game.Move(before); before > 0 && err != nil {
+					fail("Move(v) failed for a published version: " + err.Error())
 					return
 				}
+
+				iterations[reader].Add(1)
 			}
-		}()
+		}(i)
 	}
 
-	applied := 0
+	//waitForReaders returns once every reader has finished a whole pass that
+	//started after the call.
+	waitForReaders := func() {
+		var start [readers]int64
+		for i := range start {
+			start[i] = iterations[i].Load()
+		}
+		deadline := time.Now().Add(10 * time.Second)
+		for i := 0; i < readers; i++ {
+			for iterations[i].Load() < start[i]+2 {
+				select {
+				case msg := <-failures:
+					close(stop)
+					wg.Wait()
+					t.Fatal(msg)
+				default:
+				}
+				if time.Now().After(deadline) {
+					close(stop)
+					wg.Wait()
+					t.Fatalf("reader %d made no progress", i)
+				}
+				runtime.Gosched()
+			}
+		}
+	}
+
 	for i := 0; i < moves; i++ {
-		move := game.MoveByName("Test")
+		move := game.MoveByNameForState("Test", game.State(game.Version()))
 		if move == nil {
 			t.Fatal("no Test move")
 		}
@@ -188,7 +242,7 @@ func TestGameReadSurfaceIsSafeOffTheMainLoop(t *testing.T) {
 		if err := <-game.ProposeMove(move, AdminPlayerIndex); err != nil {
 			t.Fatalf("move %d was rejected: %v", i, err)
 		}
-		applied++
+		waitForReaders()
 	}
 
 	close(stop)
@@ -200,8 +254,13 @@ func TestGameReadSurfaceIsSafeOffTheMainLoop(t *testing.T) {
 	default:
 	}
 
-	if game.Version() < applied {
-		t.Fatalf("version %d after %d moves", game.Version(), applied)
+	if game.Version() < moves {
+		t.Fatalf("version %d after %d moves", game.Version(), moves)
+	}
+	for i := 0; i < readers; i++ {
+		if seen := versionsSeen[i].Load(); seen < moves {
+			t.Fatalf("reader %d saw only %d distinct versions over %d moves; the test did not exercise the readers against the loop", i, seen, moves)
+		}
 	}
 }
 
@@ -247,7 +306,8 @@ func TestGameActivityAndFreezeAreSafeAcrossGoroutines(t *testing.T) {
 					t.Error("the resident game was replaced")
 					return
 				}
-				move := game.MoveByName("Test")
+				//Off the loop: bind the move to a private state.
+				move := game.MoveByNameForState("Test", game.State(game.Version()))
 				move.(*testMove).ScoreIncrement = 0
 				//Rejections are fine; the proposals only have to be orderly.
 				<-game.ProposeMove(move, AdminPlayerIndex)
