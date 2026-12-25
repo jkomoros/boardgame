@@ -424,6 +424,7 @@ func (g *Game) State(version int) ImmutableState {
 	result, err := g.manager.stateFromRecord(record, version)
 
 	if err != nil {
+		stampStoredRevisionGameID(err, g.ID())
 		g.manager.Logger().Error("StateFromBlob failed: " + err.Error())
 		return nil
 	}
@@ -485,6 +486,19 @@ func (g *Game) MoveRecords(upToVersion int) []*MoveStorageRecord {
 		if err != nil {
 			g.Manager().Logger().Errorln("Fetching moves failed: " + err.Error())
 			return nil
+		}
+
+		//These records are read by name and phase without being inflated
+		//(for example by the moves package), so they go through the stored
+		//revision guard here, before any of them is cached or returned.
+		for _, move := range moves {
+			if move == nil {
+				continue
+			}
+			if err := g.manager.checkStoredRevision(StoredRecordMove, g.ID(), move.Version, move.Revision); err != nil {
+				g.Manager().Logger().Errorln("Fetching moves failed: " + err.Error())
+				return nil
+			}
 		}
 
 		g.cachedHistoricalMoves = moves

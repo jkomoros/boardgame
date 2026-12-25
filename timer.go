@@ -148,6 +148,10 @@ func (t *timer) Start(duration time.Duration, move Move) {
 	t.ID = randomString(timerIDLength, t.statePtr.Rand())
 	t.Deadline = time.Time{}
 	t.Status = timerActive
+	// The intent was just serialized by this binary, so in memory it is at
+	// this binary's stored revision. It is never written with the record: an
+	// embedded move inherits its envelope's revision.
+	intent.Revision = t.statePtr.game.manager.storedRevision()
 	t.Move = intent
 	t.pendingDuration = duration
 	t.pendingDeadline = true
@@ -333,12 +337,43 @@ func timerStorageRecords(state *state) []persistedTimerRecord {
 	result := make([]persistedTimerRecord, 0, len(locations))
 	for _, location := range locations {
 		timer := location.timer
+		move := timer.Move
+		if move != nil && move.Revision != 0 {
+			// An embedded move inherits its envelope's stored revision, so it
+			// is never written with one of its own.
+			unstamped := *move
+			unstamped.Revision = 0
+			move = &unstamped
+		}
 		result = append(result, persistedTimerRecord{
 			Ref: location.ref, ID: timer.ID, Generation: timer.Generation,
-			Deadline: timer.Deadline, Status: timer.Status, Move: timer.Move,
+			Deadline: timer.Deadline, Status: timer.Status, Move: move,
 		})
 	}
 	return result
+}
+
+// adoptTimerMoveRevisions gives each durable timer's embedded completion move
+// the stored revision of the envelope it was read from, so that inflating it
+// later goes through the same guard as any other stored move. An embedded move
+// that carries a revision of its own which disagrees with its envelope is
+// refused. The records are modified in place; they were just decoded and are
+// not shared.
+func (g *GameManager) adoptTimerMoveRevisions(records []persistedTimerRecord, version, envelopeRevision int) error {
+	for _, record := range records {
+		if record.Move == nil {
+			continue
+		}
+		if record.Move.Revision != 0 && record.Move.Revision != envelopeRevision {
+			return &StoredRevisionError{
+				GameType: g.delegate.Name(), Version: version, Kind: StoredRecordTimerMove,
+				StoredRevision: record.Move.Revision, BinaryRevision: g.storedRevision(),
+				Reason: ErrStoredRevisionInvalid,
+			}
+		}
+		record.Move.Revision = envelopeRevision
+	}
+	return nil
 }
 
 func finalizeTimerDeadlines(state *state, now time.Time) error {
