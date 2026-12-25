@@ -325,10 +325,8 @@ func TestLegalMemoConcurrentAccessRace(t *testing.T) {
 
 	// Precompute several distinct game versions up front, single-threaded,
 	// so the concurrent section below exercises ONLY the two memo caches
-	// (via legalMemoMu) — not the separate, pre-existing, out-of-scope race
-	// on g.version/g.cachedCurrentState that concurrently calling
-	// CurrentState()/applyMove would also trip and that this finding is not
-	// about.
+	// (via legalMemoMu) and not the game's head and state cache, which
+	// TestGameReadSurfaceIsSafeOffTheMainLoop covers.
 	const numVersions = 8
 	states := make([]ImmutableState, numVersions)
 	states[0] = game.CurrentState()

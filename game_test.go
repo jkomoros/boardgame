@@ -1326,7 +1326,7 @@ func TestGameCacheEviction(t *testing.T) {
 		games[i] = game
 
 		// Space out lastActivity so the first game is the oldest
-		games[i].lastActivity = time.Now().Add(time.Duration(i) * time.Millisecond)
+		games[i].lastActivity.Store(time.Now().Add(time.Duration(i) * time.Millisecond).UnixNano())
 	}
 
 	// The cache should have at most maxResidentGames entries

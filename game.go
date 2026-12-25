@@ -126,10 +126,11 @@ type Game struct {
 	freezeOnce sync.Once
 	//frozen is true after the game has been frozen (mainLoop exited, removed
 	//from cache). A frozen game must be reloaded from storage.
-	frozen bool
-	//lastActivity is updated each time a move is proposed or the game is
-	//accessed via ModifiableGame. Used for idle timeout and LRU eviction.
-	lastActivity time.Time
+	frozen atomic.Bool
+	//lastActivity is when a move was last proposed or the game was last
+	//accessed via ModifiableGame, in Unix nanoseconds: it is stamped from
+	//whichever goroutine does either. Used for LRU eviction.
+	lastActivity atomic.Int64
 
 	//if true, we will not wait to propose agent moves (mainly used for
 	//testing.)
@@ -762,7 +763,7 @@ func (g *Game) setUp(numPlayers int, variantValues map[string]string, agentNames
 
 	g.created = time.Now()
 	g.head.Store(&gameHead{modified: g.created})
-	g.lastActivity = time.Now()
+	g.touch()
 
 	if g.Modifiable() {
 
@@ -953,7 +954,12 @@ func (g *Game) Modifiable() bool {
 // will be transparently reloaded from storage on the next access via
 // ModifiableGame.
 func (g *Game) Frozen() bool {
-	return g.frozen
+	return g.frozen.Load()
+}
+
+// touch records that the game was just used.
+func (g *Game) touch() {
+	g.lastActivity.Store(time.Now().UnixNano())
 }
 
 // markFrozen safely marks the game as frozen and closes its done channel.
@@ -961,7 +967,7 @@ func (g *Game) Frozen() bool {
 // channel will only be closed once.
 func (g *Game) markFrozen() {
 	g.freezeOnce.Do(func() {
-		g.frozen = true
+		g.frozen.Store(true)
 		close(g.done)
 	})
 }
@@ -1108,12 +1114,12 @@ func (g *Game) proposeMove(move Move, proposer PlayerIndex, expectedVersion *int
 		return errChan
 	}
 
-	if g.frozen {
+	if g.Frozen() {
 		errChan <- errors.New("game has been frozen")
 		return errChan
 	}
 
-	g.lastActivity = time.Now()
+	g.touch()
 
 	select {
 	case g.proposedMoves <- workItem:

@@ -1,6 +1,7 @@
 package boardgame
 
 import (
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -224,5 +225,57 @@ func TestMoveRecordsIncludesTheFinishingMove(t *testing.T) {
 		if got := len(game.MoveRecords(0)); got != game.Version() {
 			t.Fatalf("MoveRecords(0) has %d records at version %d", got, game.Version())
 		}
+	}
+}
+
+// ProposeMove and ModifiableGame are called from request goroutines, each
+// stamping the game's last activity, while other goroutines ask whether the
+// game is frozen and the cache finally freezes it.
+func TestGameActivityAndFreezeAreSafeAcrossGoroutines(t *testing.T) {
+	game := testDefaultGame(t, false)
+	manager := game.Manager()
+
+	const callers = 4
+
+	var wg sync.WaitGroup
+	for i := 0; i < callers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 20; j++ {
+				if resident := manager.ModifiableGame(game.ID()); resident != game {
+					t.Error("the resident game was replaced")
+					return
+				}
+				move := game.MoveByName("Test")
+				move.(*testMove).ScoreIncrement = 0
+				//Rejections are fine; the proposals only have to be orderly.
+				<-game.ProposeMove(move, AdminPlayerIndex)
+				if game.Frozen() {
+					t.Error("game froze while in use")
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+
+	//Now freeze it under readers. Nothing is proposed here: a proposal that
+	//is queued just as the loop exits is never answered, which is a separate
+	//problem from the one this test is about.
+	for i := 0; i < callers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for !game.Frozen() {
+				runtime.Gosched()
+			}
+		}()
+	}
+	manager.freezeGame(game)
+	wg.Wait()
+
+	if err := <-game.ProposeMove(game.MoveByName("Test"), AdminPlayerIndex); err == nil {
+		t.Fatal("a frozen game accepted a proposal")
 	}
 }

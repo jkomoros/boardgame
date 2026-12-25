@@ -965,7 +965,7 @@ func (g *GameManager) evictLeastRecentGame() {
 func (g *GameManager) evictLeastRecentGameLocked() *Game {
 	var oldest *Game
 	for _, game := range g.modifiableGames {
-		if oldest == nil || game.lastActivity.Before(oldest.lastActivity) {
+		if oldest == nil || game.lastActivity.Load() < oldest.lastActivity.Load() {
 			oldest = game
 		}
 	}
@@ -1000,7 +1000,7 @@ func (g *GameManager) ModifiableGame(id string) *Game {
 	g.modifiableGamesLock.Lock()
 	game := g.modifiableGames[id]
 	if game != nil && !game.Frozen() {
-		game.lastActivity = time.Now()
+		game.touch()
 		g.modifiableGamesLock.Unlock()
 		return game
 	}
@@ -1045,7 +1045,7 @@ func (g *GameManager) ModifiableGame(id string) *Game {
 
 	//Only SetUp() and us are allowed to kick off a game's mainLoop.
 	game.modifiable = true
-	game.lastActivity = time.Now()
+	game.touch()
 	//TODO: set the size of chan based on something more reasonable.
 	//Note: this is also set similarly in NewGame
 	game.proposedMoves = make(chan *proposedMoveItem, 20)
