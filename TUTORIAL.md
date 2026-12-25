@@ -4416,19 +4416,21 @@ You can see it in action in Blackjack:
 ```go
 	//...
 		moves.AddOrderedForPhase(phaseInitialDeal,
+			//Because we have behavior.InactivePlayer, we need to re-activate players... if there are any to run
+			moves.DefaultRoundSetup(auto),
 			auto.MustConfig(
 				new(moves.DealCountComponents),
 				moves.WithMoveName("Deal Initial Hidden Card"),
 				moves.WithHelpText("Deals a hidden card to each player"),
-				moves.WithGameStack("DrawStack"),
-				moves.WithPlayerStack("HiddenHand"),
+				moves.WithGameProperty("DrawStack"),
+				moves.WithPlayerProperty("HiddenHand"),
 			),
 			auto.MustConfig(
 				new(moves.DealCountComponents),
 				moves.WithMoveName("Deal Initial Visible Card"),
 				moves.WithHelpText("Deals a visible card to each player"),
-				moves.WithGameStack("DrawStack"),
-				moves.WithPlayerStack("VisibleHand"),
+				moves.WithGameProperty("DrawStack"),
+				moves.WithPlayerProperty("VisibleHand"),
 			),
 			auto.MustConfig(
 				new(moves.StartPhase),
@@ -4451,6 +4453,100 @@ By default move progressions are simple serial lists of moves that must occur in
 The last move in that section is of type `moves.StartPhase`. It needs to be configured with a `WithPhaseToStart`. Often you don't need to override its Legal or Apply at all (the Legal it inherits from Base is sufficient), and can just use the naked `moves.StartPhase` struct itself without embedding it in your own struct.
 
 It is common for the last move of an ordered round to have a move that advances to the next phase. 
+
+#### Playing multiple rounds
+
+Nothing says a phase can only be entered once. A game with rounds is just a set of phases whose last `moves.StartPhase` points back at the first one. Blackjack plays several rounds this way. Its phases are:
+
+```go
+//boardgame:codegen
+const (
+	phaseGathering = iota
+	phaseInitialDeal
+	phaseNormalPlay
+	phaseRoundCleanup
+)
+```
+
+`phaseGathering` happens once (see [Gathering](#gathering)). The other three are the loop: `phaseInitialDeal` → `phaseNormalPlay` → `phaseRoundCleanup` → back to `phaseInitialDeal`.
+
+**Leaving normal play.** `phaseNormalPlay` is unordered (`moves.AddForPhase`), so something has to notice that the round is over. That is `moveStartRoundCleanup`, a struct that embeds `moves.StartPhase` and adds nothing but a precondition: every active player has busted or stood.
+
+```go
+			auto.MustConfig(
+				new(moveStartRoundCleanup),
+				moves.WithHelpText("When all players have finished, transitions to round cleanup."),
+				moves.WithPhaseToStart(phaseRoundCleanup, phaseEnum),
+				moves.WithLegalPreconditions(
+					legal.AllActivePlayers(
+						legal.Any(legal.PlayerBool("Eliminated"), legal.PlayerBool("Stood")),
+					).WithMessage("cleanup.players_unfinished"),
+				),
+			),
+```
+
+`moves.StartPhase` is a fix-up move, so as soon as the last player stands or busts the engine proposes it by itself.
+
+**The cleanup phase.** `phaseRoundCleanup` is an ordered progression of fix-up moves, so the whole phase runs with no player input:
+
+```go
+		moves.AddOrderedForPhase(phaseRoundCleanup,
+			auto.MustConfig(
+				new(moveAccumulateScores),
+				moves.WithHelpText("Adds each player's hand value to their total score."),
+			),
+			auto.MustConfig(
+				new(moveCollectCards),
+				moves.WithHelpText("Collects all cards from players back to the discard pile."),
+			),
+			auto.MustConfig(
+				new(moveResetPlayerForNewRound),
+				moves.WithHelpText("Resets player flags for the next round."),
+			),
+			auto.MustConfig(
+				new(moveIncrementRoundsCompleted),
+				moves.WithHelpText("Increments the round counter."),
+			),
+			auto.MustConfig(
+				new(moves.StartPhase),
+				moves.WithMoveName("Start Next Round"),
+				moves.WithPhaseToStart(phaseInitialDeal, phaseEnum),
+			),
+		),
+```
+
+Each of the four custom moves embeds `moves.FixUp` and does one thing: `moveAccumulateScores` adds each non-busted player's `HandValue()` to their `Score`, `moveCollectCards` moves every `HiddenHand` and `VisibleHand` to `DiscardStack`, `moveResetPlayerForNewRound` clears `Eliminated` and `Stood` and passes `CurrentPlayer` on, and `moveIncrementRoundsCompleted` bumps `RoundsCompleted`. The ordering machinery decides when each one runs; their `Legal` methods only add a check that there is still work for them to do.
+
+The last move is what closes the loop. It is a plain `moves.StartPhase` that starts `phaseInitialDeal` again. Blackjack configures the bare `moves.StartPhase` struct three times, and move names must be unique, which is why this one is given its own with `moves.WithMoveName("Start Next Round")` (the gathering phase's is `"Begin Game"`; the one in `phaseInitialDeal` keeps the derived name).
+
+Back in `phaseInitialDeal`, the same progression you saw above deals a fresh hidden and visible card to everyone, and its own `StartPhase` starts `phaseNormalPlay`. The cards went to the discard pile rather than back to the draw stack; `moves.ShuffleDiscardIntoDraw`, added with `moves.Add` so it is legal in any phase, shuffles them back in whenever `DrawStack` runs out. As noted above, a move that is legal in every phase doesn't disturb an ordered progression it happens to fire in the middle of.
+
+**Deciding when to stop.** The number of rounds is a [variant](#variants), `maxrounds`, copied into the game state when the game is set up:
+
+```go
+func (g *gameDelegate) BeginSetUp(state boardgame.State, variant boardgame.Variant) error {
+	game, _ := concreteStates(state)
+	maxRounds, err := strconv.Atoi(variant[variantKeyMaxRounds])
+	if err != nil {
+		maxRounds = defaultMaxRounds
+	}
+	game.MaxRounds = maxRounds
+	return nil
+}
+```
+
+Nothing in the phase loop knows about the limit. The loop just keeps going, and the delegate says when the game is over:
+
+```go
+func (g *gameDelegate) GameEndConditionMet(state boardgame.ImmutableState) bool {
+	game, _ := concreteStates(state)
+	return game.RoundsCompleted >= game.MaxRounds
+}
+```
+
+The engine checks whether the game is finished after every move, so the game ends right after `moveIncrementRoundsCompleted` applies for the last time, before "Start Next Round" can fire. Because `playerState` embeds `behaviors.ScoreBehavior`, `base.GameDelegate`'s default `CheckGameFinished` picks the winners from the `Score` that `moveAccumulateScores` has been adding to all along.
+
+The pattern generalizes: one phase per stage of a round, a last `StartPhase` that points back at the first stage, a counter in game state that a cleanup move increments, and a `GameEndConditionMet` that reads it.
 
 #### Round Robin
 

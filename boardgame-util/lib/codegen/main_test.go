@@ -197,3 +197,71 @@ func TestOverrideDisplayNames(t *testing.T) {
 	}
 
 }
+
+// TestNoDirectivesProducesNoOutput covers issue #689: a package with the
+// go:generate line but nothing annotated yet must generate nothing at all,
+// not a stub that stops the package (or its tests) from building. Callers
+// skip writing a file whose output is the empty string.
+func TestNoDirectivesProducesNoOutput(t *testing.T) {
+	readerOutput, readerTestOutput, err := ProcessReaders("testdata/nodirectives")
+	if err != nil {
+		t.Fatalf("ProcessReaders: %v", err)
+	}
+	if readerOutput != "" {
+		t.Errorf("reader output for a package with no directives = %q; want none", readerOutput)
+	}
+	if readerTestOutput != "" {
+		t.Errorf("reader test output for a package with no directives = %q; want none", readerTestOutput)
+	}
+	enumOutput, err := ProcessEnums("testdata/nodirectives")
+	if err != nil {
+		t.Fatalf("ProcessEnums: %v", err)
+	}
+	if enumOutput != "" {
+		t.Errorf("enum output for a package with no directives = %q; want none", enumOutput)
+	}
+}
+
+// TestTestFileOutputIsEmptyWithoutTestDirectives covers the generated test
+// file specifically: a package whose only annotated structs are in non-test
+// files (and vice versa) must get no output for the other file, rather than a
+// bare header or an empty file that fails to parse at EOF.
+func TestTestFileOutputIsEmptyWithoutTestDirectives(t *testing.T) {
+	readerOutput, readerTestOutput, err := ProcessReaders("testdata/nestedimport")
+	if err != nil {
+		t.Fatalf("ProcessReaders: %v", err)
+	}
+	if readerOutput == "" {
+		t.Fatal("testdata/nestedimport generated no reader; this test needs a package with non-test directives")
+	}
+	if readerTestOutput != "" {
+		t.Errorf("reader test output with no annotated struct in a test file = %q; want none", readerTestOutput)
+	}
+}
+
+func TestIsGeneratedFile(t *testing.T) {
+	readerOutput, readerTestOutput, err := ProcessReaders("examplepkg/")
+	if err != nil {
+		t.Fatalf("ProcessReaders: %v", err)
+	}
+	enumOutput, err := ProcessEnums("examplepkg/")
+	if err != nil {
+		t.Fatalf("ProcessEnums: %v", err)
+	}
+	for name, contents := range map[string]string{
+		"auto_reader.go":      readerOutput,
+		"auto_reader_test.go": readerTestOutput,
+		"auto_enum.go":        enumOutput,
+	} {
+		if contents == "" {
+			t.Fatalf("examplepkg generated no %s", name)
+		}
+		if !IsGeneratedFile([]byte(contents)) {
+			t.Errorf("IsGeneratedFile did not recognise generated %s", name)
+		}
+	}
+	handWritten := "package examplepkg\n\n//A hand-written file that happens to be named auto_reader.go.\n"
+	if IsGeneratedFile([]byte(handWritten)) {
+		t.Error("IsGeneratedFile claimed a hand-written file")
+	}
+}
