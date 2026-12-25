@@ -236,6 +236,14 @@ func compareStateJSONBlobs(one, two []byte) error {
 		return errors.New("Couldn't normalize right state: " + err.Error())
 	}
 
+	// The stored revision stamp (boardgame.StoredRevisions) says which
+	// migrations a record still needs, not what it holds, so a golden recorded
+	// at one revision is not different merely because the game has since
+	// moved to another. A revision bump that changes what is stored still
+	// shows up as a difference in the payload: regenerate the golden then.
+	delete(oneState, "Revision")
+	delete(twoState, "Revision")
+
 	expectedTimers, expectedHasTimers := twoState["Timers"]
 	if !expectedHasTimers {
 		delete(oneState, "Timers")
@@ -316,6 +324,8 @@ func compareMoveStorageRecords(one, two boardgame.MoveStorageRecord, skipAbsolut
 	two.Blob = nil
 
 	two.Timestamp = one.Timestamp
+	// See compareStateJSONBlobs: the stored revision stamp is not compared.
+	two.Revision = one.Revision
 
 	if skipAbsoluteVersions {
 		if one.Version >= 0 || two.Version >= 0 {
