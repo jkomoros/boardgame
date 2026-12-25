@@ -16,57 +16,25 @@
  * surface and are exposed separately as `capFaces`.
  */
 
-/** A point or direction in 3D. Deliberately a plain tuple: no dependencies. */
-export type Vec3 = readonly [number, number, number];
+// The vector vocabulary is not die-specific and lives in `solid/vec3.ts`, where
+// the dice-free solid pipeline can reach it. It is re-exported here unchanged
+// because this module is where dice and motion code has always imported it.
+import {
+  QUAT_IDENTITY,
+  add,
+  cross,
+  dot,
+  magnitude,
+  normalize,
+  scale,
+  subtract,
+  vec3,
+  type Quat,
+  type Vec3,
+} from '../solid/vec3.ts';
 
-/**
- * A rotation as (x, y, z, w). Defined here so the simulator can share it.
- * Consumed by task 5 (`presentedFaceIndex(geometry, orientation: Quat)`) and by
- * task 6's rigid-body integrator; unused inside this module by design.
- */
-export type Quat = readonly [number, number, number, number];
-
-/** See `Quat`: the rest orientation tasks 5 and 6 start from. */
-export const QUAT_IDENTITY: Quat = Object.freeze([0, 0, 0, 1] as const);
-
-export function vec3(x: number, y: number, z: number): Vec3 {
-  return Object.freeze([x, y, z] as const);
-}
-
-export function add(a: Vec3, b: Vec3): Vec3 {
-  return vec3(a[0] + b[0], a[1] + b[1], a[2] + b[2]);
-}
-
-export function subtract(a: Vec3, b: Vec3): Vec3 {
-  return vec3(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-}
-
-export function scale(a: Vec3, factor: number): Vec3 {
-  return vec3(a[0] * factor, a[1] * factor, a[2] * factor);
-}
-
-export function dot(a: Vec3, b: Vec3): number {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
-
-export function cross(a: Vec3, b: Vec3): Vec3 {
-  return vec3(
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  );
-}
-
-export function magnitude(a: Vec3): number {
-  return Math.sqrt(dot(a, a));
-}
-
-/** Normalize, or throw: a zero-length direction is always a construction bug. */
-export function normalize(a: Vec3): Vec3 {
-  const length = magnitude(a);
-  if (!(length > 0)) throw new Error('cannot normalize a zero-length vector');
-  return scale(a, 1 / length);
-}
+export { QUAT_IDENTITY, add, cross, dot, magnitude, normalize, scale, subtract, vec3 };
+export type { Quat, Vec3 };
 
 export interface DieFace {
   readonly normal: Vec3;
