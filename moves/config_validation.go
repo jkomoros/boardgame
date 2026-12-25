@@ -45,9 +45,9 @@ func (*SelectTeam) consumesUniquenessConfiguration()  {}
 func (*SelectRole) consumesUniquenessConfiguration()  {}
 func (*SelectColor) consumesUniquenessConfiguration() {}
 
-func (*SelectTeam) consumesRequireAdminConfiguration()                     {}
-func (*SelectRole) consumesRequireAdminConfiguration()                     {}
-func (*SelectColor) consumesRequireAdminConfiguration()                    {}
+// Only a move whose Legal calls checkRequireAdmin belongs here. A move that
+// accepts the option and never consults it is admin-only on paper and open to
+// every player in fact.
 func (*CloseAllSeats) consumesRequireAdminConfiguration()                  {}
 func (*ReplenishMarket) consumesMarketFieldConfiguration()                 {}
 func (*ShuffleDiscardIntoDraw) consumesDrawDiscardPairFieldConfiguration() {}

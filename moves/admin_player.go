@@ -17,9 +17,10 @@ administrator can make. It is the admin-restricted parallel of [AnyPlayer] and
   - [AnyPlayer] — any seated player can propose (for themselves)
   - AdminPlayer — only the game admin can propose (for themselves)
 
-The player state must embed [behaviors.GameAdministrator] for admin checks to
-work. If the player state does not embed it, AdminPlayer behaves identically to
-[AnyPlayer] (all seated players can propose).
+The player state must embed [behaviors.GameAdministrator]. A game that
+configures an AdminPlayer-based move without it fails NewGameManager with an
+error naming the move: there would be no administrator for the move to check,
+and an admin-only move must never quietly open to every player.
 
 Like [AnyPlayer], the target player is encoded as TargetPlayerIndex, which
 defaults to ObserverPlayerIndex as a sentinel and is filled in from the
@@ -50,15 +51,24 @@ func (a *AdminPlayer) legalAdminPlayer(state boardgame.ImmutableState, proposer 
 	target := a.TargetPlayerIndex
 	player := state.ImmutablePlayerStates()[target]
 
-	// Only enforce admin check if the playerState has the GameAdministrator
-	// behavior. Games without it get AnyPlayer behavior (no restriction).
-	if _, ok := player.(behaviors.HasGameAdministrator); ok {
-		if !behaviors.PlayerIsAdmin(player) {
-			return errors.New("only the game administrator can make this move")
-		}
+	// PlayerIsAdmin is false for a player state without GameAdministrator.
+	// ValidConfiguration refuses to boot such a game; were one reached anyway,
+	// nobody is the administrator and the move is illegal, never open to all.
+	if !behaviors.PlayerIsAdmin(player) {
+		return errors.New("only the game administrator can make this move")
 	}
 
 	return nil
+}
+
+// ValidConfiguration checks that the player state embeds
+// [behaviors.GameAdministrator], without which no player could be the
+// administrator this move is restricted to.
+func (a *AdminPlayer) ValidConfiguration(exampleState boardgame.State) error {
+	if err := a.AnyPlayer.ValidConfiguration(exampleState); err != nil {
+		return err
+	}
+	return requireGameAdministrator(exampleState, "moves.AdminPlayer")
 }
 
 // ContributedPreconditions is the embedded move's contribution followed by

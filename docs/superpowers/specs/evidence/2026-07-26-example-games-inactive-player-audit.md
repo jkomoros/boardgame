@@ -51,3 +51,13 @@ CurrentPlayer embed is detected structurally (reflection) because
 `moves.CurrentPlayer`'s marker method is package-private.
 
 Both fixes were watched fail-first with the exact deadlock message.
+
+> **Note, 2026-12-25.** The per-game `inactive_player_test.go` files named
+> above no longer exist. Commit `7fc90c79` ("Refuse to boot a game that seats
+> players it can never activate", 2026-07-29) deleted them and replaced them
+> with a framework boot check: `validateBehaviorPairings` in
+> `behavior_pairings.go` fails `NewGameManager` for any game that seats
+> players, gates a move on `moves.CurrentPlayer`, and configures no activation
+> move. The permanent regression test is now
+> `examples/memory/boot_pairing_test.go`. The section above is left as written
+> for the record.

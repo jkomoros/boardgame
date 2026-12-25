@@ -50,3 +50,46 @@ func TestSortingEmptyStackKeepsEmptyIndexes(t *testing.T) {
 		t.Fatalf("sorted empty stack marshalled %s; want \"Indexes\":[]", blob)
 	}
 }
+
+// TestConcatenationWithUnboundedPartIsUnbounded covers MaxSize on a
+// concatenated stack. A part's MaxSize of 0 means "no limit", so summing the
+// parts used to report the bounded parts' total as the whole's limit:
+// unbounded + 1 came out as 1, and was serialized as "MaxSize": 1.
+func TestConcatenationWithUnboundedPartIsUnbounded(t *testing.T) {
+	game := testDefaultGame(t, false)
+	deck := game.Manager().Chest().Deck("test")
+
+	tests := []struct {
+		name   string
+		merged ImmutableStack
+		want   int
+	}{
+		{"unbounded then bounded", NewConcatenatedStack(deck.NewStack(0), deck.NewStack(1)), 0},
+		{"bounded then unbounded", NewConcatenatedStack(deck.NewStack(1), deck.NewStack(0)), 0},
+		{"all unbounded", NewConcatenatedStack(deck.NewStack(0), deck.NewStack(0)), 0},
+		{"all bounded", NewConcatenatedStack(deck.NewStack(2), deck.NewStack(3)), 5},
+		{"sized and bounded", NewConcatenatedStack(deck.NewSizedStack(2), deck.NewStack(3)), 5},
+		{"sized and unbounded", NewConcatenatedStack(deck.NewSizedStack(2), deck.NewStack(0)), 0},
+		//A sized stack with no slots has MaxSize 0 but is full, not unbounded.
+		{"empty sized and bounded", NewConcatenatedStack(deck.NewSizedStack(0), deck.NewStack(3)), 3},
+		{
+			"nested unbounded",
+			NewConcatenatedStack(NewConcatenatedStack(deck.NewStack(0), deck.NewStack(1)), deck.NewStack(4)),
+			0,
+		},
+		{"overlapped", NewOverlappedStack(deck.NewSizedStack(2), deck.NewSizedStack(2)), 2},
+	}
+	for _, tt := range tests {
+		if got := tt.merged.MaxSize(); got != tt.want {
+			t.Errorf("%s: MaxSize() = %d; want %d", tt.name, got, tt.want)
+		}
+	}
+
+	blob, err := json.Marshal(NewConcatenatedStack(deck.NewStack(0), deck.NewStack(1)))
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if strings.Contains(string(blob), `"MaxSize"`) {
+		t.Fatalf("unbounded concatenation marshalled %s; want no MaxSize", blob)
+	}
+}

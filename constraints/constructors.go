@@ -11,6 +11,7 @@ func DefaultConstructors() []*boardgame.StackConstraintConstructor {
 		MaxNumComponentsConstructor(),
 		UniqueConstructor(),
 		SameConstructor(),
+		OnlyConstructor(),
 		MaxDistinctValuesConstructor(),
 	}
 }

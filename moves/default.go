@@ -171,9 +171,15 @@ type Default struct {
 	base.Move
 }
 
-// ValidConfiguration ensures that phase progression is configured in sane way.
+// ValidConfiguration ensures that phase progression is configured in sane
+// way, and that a move configured WithRequireAdmin belongs to a game whose
+// player state has an administrator to require.
 func (d *Default) ValidConfiguration(exampleState boardgame.State) error {
 	config := d.CustomConfiguration()
+
+	if err := validateRequireAdminConfiguration(config, exampleState); err != nil {
+		return err
+	}
 
 	if config[configPropLegalMoveProgression] != nil {
 

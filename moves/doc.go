@@ -315,10 +315,11 @@ proposing it calls [boardgame.ApplyProposerDefaults] first.
 [AdminPlayer] embeds AnyPlayer and additionally requires that the proposer is
 the game administrator (the player whose [behaviors.GameAdministrator].IsAdmin
 is true). Use it for host-only actions like starting the game, kicking players,
-or changing configuration. If the playerState does not embed
-[behaviors.GameAdministrator], AdminPlayer behaves identically to AnyPlayer.
-Individual moves can also be configured with [WithRequireAdmin] for the same
-effect without changing their base type.
+or changing configuration. [CloseAllSeats] can instead be configured with
+[WithRequireAdmin] for the same effect without changing its base type. Either
+way the playerState must embed [behaviors.GameAdministrator]; a game that
+admin-gates a move without it fails NewGameManager with an error naming the
+move, rather than booting with that move open to every player.
 
 [SelectTeam], [SelectRole], and [SelectColor] embed AnyPlayer and provide
 built-in selection for players who have the corresponding behaviors embedded in

@@ -40,12 +40,11 @@
  * property of the RENDERING frame, and it has to be an odd number of axes.
  */
 
-// The vector vocabulary happens to live in `die-geometry.ts`; nothing about it
-// is die-specific and nothing die-specific is imported here. See this
-// directory's README-in-comments above: a later change should lift `Vec3` and
-// its helpers into a module of their own, at which point only this import line
-// moves.
-import { cross, magnitude, normalize, vec3, type Vec3 } from '../motion/die-geometry.ts';
+// The vector vocabulary lives beside this module in `vec3.ts`, so nothing named
+// for a die is imported anywhere in this directory's production code
+// (`no-die-imports.test.ts` enforces it). `Vec3` is re-exported below for the
+// modules that already take it from here.
+import { cross, magnitude, normalize, vec3, type Vec3 } from './vec3.ts';
 
 export type { Vec3 };
 
