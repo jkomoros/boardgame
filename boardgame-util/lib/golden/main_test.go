@@ -45,6 +45,35 @@ func TestStateComparisonHandlesDurableTimers(t *testing.T) {
 	}
 }
 
+func TestComparisonIgnoresStoredRevisionStamp(t *testing.T) {
+	unstamped := []byte(`{"Game":{"Count":1},"Players":[]}`)
+	stamped := []byte(`{"Game":{"Count":1},"Players":[],"Revision":2}`)
+	for _, pair := range [][2][]byte{{unstamped, stamped}, {stamped, unstamped}} {
+		if err := compareStateJSONBlobs(pair[0], pair[1]); err != nil {
+			t.Fatalf("states differing only in stored revision compared differently: %v", err)
+		}
+	}
+	changed := []byte(`{"Game":{"Count":2},"Players":[],"Revision":2}`)
+	if err := compareStateJSONBlobs(unstamped, changed); err == nil {
+		t.Fatal("a payload difference was hidden by the stored revision stamp")
+	}
+
+	move := boardgame.MoveStorageRecord{Name: "A", Version: 1, Initiator: 1, Blob: json.RawMessage(`{"N":1}`)}
+	stampedMove := move
+	stampedMove.Revision = 2
+	if err := compareMoveStorageRecords(move, stampedMove, false); err != nil {
+		t.Fatalf("moves differing only in stored revision compared differently: %v", err)
+	}
+	if err := compareMoveStorageRecords(stampedMove, move, false); err != nil {
+		t.Fatalf("moves differing only in stored revision compared differently: %v", err)
+	}
+	renamed := stampedMove
+	renamed.Name = "B"
+	if err := compareMoveStorageRecords(move, renamed, false); err == nil {
+		t.Fatal("a renamed move was hidden by the stored revision stamp")
+	}
+}
+
 func TestMoveAlignment(t *testing.T) {
 	tests := []struct {
 		description string

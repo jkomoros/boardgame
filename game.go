@@ -644,16 +644,18 @@ func (g *Game) MoveRecords(upToVersion int) []*MoveStorageRecord {
 		}
 
 		//These records are read by name and phase without being inflated
-		//(for example by the moves package), so they go through the stored
-		//revision guard here, before any of them is cached or returned.
-		for _, move := range fetched {
+		//(for example by the moves package), so records older than this
+		//binary are upgraded here, before any of them is cached or returned.
+		for i, move := range fetched {
 			if move == nil {
 				continue
 			}
-			if err := g.manager.checkStoredRevision(StoredRecordMove, g.ID(), move.Version, move.Revision); err != nil {
+			migrated, err := g.manager.migratedMoveRecord(StoredRecordMove, g.ID(), move)
+			if err != nil {
 				g.Manager().Logger().Errorln("Fetching moves failed: " + err.Error())
 				return nil
 			}
+			fetched[i] = migrated
 		}
 
 		moves = fetched

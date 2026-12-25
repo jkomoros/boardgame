@@ -148,8 +148,8 @@ func (t *timer) Start(duration time.Duration, move Move) {
 	t.ID = randomString(timerIDLength, t.statePtr.Rand())
 	t.Deadline = time.Time{}
 	t.Status = timerActive
-	// The intent was just serialized by this binary, so in memory it is at
-	// this binary's stored revision. It is never written with the record: an
+	// The intent was just serialized by this binary, so it is at this
+	// binary's stored revision. That is never written with the record: an
 	// embedded move inherits its envelope's revision.
 	intent.Revision = t.statePtr.game.manager.storedRevision()
 	t.Move = intent
@@ -393,10 +393,20 @@ func finalizeTimerDeadlines(state *state, now time.Time) error {
 	return nil
 }
 
-func restoreTimerStorageRecords(state *state, records []persistedTimerRecord) error {
+// restoreTimerStorageRecords puts the stored timer lifecycle back on the
+// state's timer properties. Every stored record must name a timer property
+// the state has. The one exception is migrated, for a state that was just
+// upgraded from an older stored revision: a migration may remove a timer
+// property, so a stored record for a timer that is not active and whose
+// property is gone is dropped. An active one is still an error, so a
+// migration cannot silently lose a pending timer.
+func restoreTimerStorageRecords(state *state, records []persistedTimerRecord, migrated bool) error {
 	for _, record := range records {
 		timer, err := timerAtRef(state, record.Ref)
 		if err != nil {
+			if migrated && record.Status != timerActive {
+				continue
+			}
 			return err
 		}
 		timer.ID = record.ID

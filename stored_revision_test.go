@@ -4,101 +4,219 @@ import (
 	"bytes"
 	"encoding/json"
 	stderrors "errors"
+	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 )
 
-// revisionedTestDelegate is a test delegate that declares a stored revision.
-type revisionedTestDelegate struct {
+// The migrating test game is the ordinary test game, taken to be at stored
+// revision 2, with this history:
+//
+//   - Revision 0 stored a player's Score as Points, and had no MyIntSlice.
+//   - Revision 1 renamed Points to Score, and added MyIntSlice, which games
+//     stored earlier get as [7, 7].
+//   - Revision 2 renamed the moves "Legacy Test" to "Test" and "Legacy Draw"
+//     to "Draw Card", and Test's property Increment to ScoreIncrement.
+//
+// migratingTestDelegate carries the migrations; ageStoredGame rewrites what a
+// storage manager holds into what a binary at an older revision stored.
+type migratingTestDelegate struct {
 	*testGameDelegate
 	revision int
+	// failState and failMove, when not negative, make that step fail.
+	failState, failMove int
+	// panicState, when not negative, makes that state step panic.
+	panicState int
+	// corruptState, when set, runs after a successful state step.
+	corruptState func(raw *RawState)
 }
 
-func (r *revisionedTestDelegate) StoredRevision() int { return r.revision }
+var errTestMigration = stderrors.New("deliberate migration failure")
 
-// revisionStampingStorage stands in for the stamping that a later release
-// adds: what it stores is exactly what the engine wrote (never stamped), and
-// what it returns is stamped with revision, as if it had been written that
-// way. Without it a delegate declaring a non-zero revision could not reload
-// its own unstamped saves. stateRevisions and moveRevisions override the stamp
-// for single versions.
-type revisionStampingStorage struct {
-	*testStorageManager
-	t              *testing.T
-	revision       int
-	stateRevisions map[int]int
-	moveRevisions  map[int]int
+var legacyMoveNames = map[string]string{"Legacy Test": "Test", "Legacy Draw": "Draw Card"}
+
+func (m *migratingTestDelegate) StoredRevision() int { return m.revision }
+
+func (m *migratingTestDelegate) MigrateState(from int, raw *RawState) error {
+	if from == m.failState {
+		return errTestMigration
+	}
+	if from == m.panicState {
+		panic("deliberate migration panic")
+	}
+	switch from {
+	case 0:
+		for _, player := range raw.Players {
+			if points, ok := player["Points"]; ok {
+				player["Score"] = points
+				delete(player, "Points")
+			}
+		}
+		if _, ok := raw.Game["MyIntSlice"]; !ok {
+			raw.Game["MyIntSlice"] = json.RawMessage(`[7,7]`)
+		}
+	case 1:
+		// Revision 2 changed only moves.
+	default:
+		return fmt.Errorf("no state migration from revision %d", from)
+	}
+	if m.corruptState != nil {
+		m.corruptState(raw)
+	}
+	return nil
 }
 
-func (r *revisionStampingStorage) State(gameID string, version int) (StateStorageRecord, error) {
-	record, err := r.testStorageManager.State(gameID, version)
-	if err != nil {
-		return nil, err
+func (m *migratingTestDelegate) MigrateMove(from int, move *RawMove) error {
+	if from == m.failMove {
+		return errTestMigration
 	}
-	revision := r.revision
-	if override, ok := r.stateRevisions[version]; ok {
-		revision = override
+	switch from {
+	case 0:
+		// Revision 1 changed only state.
+	case 1:
+		if current, ok := legacyMoveNames[move.Name]; ok {
+			move.Name = current
+		}
+		if increment, ok := move.Properties["Increment"]; ok {
+			move.Properties["ScoreIncrement"] = increment
+			delete(move.Properties, "Increment")
+		}
+	default:
+		return fmt.Errorf("no move migration from revision %d", from)
 	}
-	if revision == 0 {
-		return record, nil
-	}
-	return stampedStoredState(r.t, record, revision), nil
+	return nil
 }
 
-func (r *revisionStampingStorage) stampMove(record *MoveStorageRecord) *MoveStorageRecord {
-	if record == nil {
-		return nil
+func newMigratingTestDelegate(revision int) *migratingTestDelegate {
+	return &migratingTestDelegate{
+		testGameDelegate: durableTimerTestDelegate(), revision: revision,
+		failState: -1, failMove: -1, panicState: -1,
 	}
-	stamped := *record
-	stamped.Revision = r.revision
-	if override, ok := r.moveRevisions[record.Version]; ok {
-		stamped.Revision = override
-	}
-	return &stamped
 }
 
-func (r *revisionStampingStorage) Move(gameID string, version int) (*MoveStorageRecord, error) {
-	record, err := r.testStorageManager.Move(gameID, version)
-	if err != nil {
-		return nil, err
-	}
-	return r.stampMove(record), nil
-}
-
-func (r *revisionStampingStorage) Moves(gameID string, fromVersion, toVersion int) ([]*MoveStorageRecord, error) {
-	records, err := r.testStorageManager.Moves(gameID, fromVersion, toVersion)
-	if err != nil {
-		return nil, err
-	}
-	for i, record := range records {
-		records[i] = r.stampMove(record)
-	}
-	return records, nil
-}
-
-// revisionedTimerTestGame returns a game with an active durable timer, whose
-// delegate declares the given stored revision and whose storage is a
-// revisionStampingStorage at that revision.
-func revisionedTimerTestGame(t *testing.T, revision int) (*GameManager, *Game) {
+func migratingTestManager(t *testing.T, delegate GameDelegate, storage StorageManager) *GameManager {
 	t.Helper()
-	delegate := &revisionedTestDelegate{testGameDelegate: durableTimerTestDelegate(), revision: revision}
-	storage := &revisionStampingStorage{
-		testStorageManager: newTestStorageManager(), t: t, revision: revision,
-		stateRevisions: make(map[int]int), moveRevisions: make(map[int]int),
-	}
 	manager, err := NewGameManager(delegate, storage)
 	if err != nil {
 		t.Fatal(err)
 	}
 	manager.Internals().UseManualTimers()
+	return manager
+}
+
+// migratingTestGame plays a short game at stored revision 2: the first
+// player scores 3 with a Test move, and then a durable timer is started.
+func migratingTestGame(t *testing.T, storage *testStorageManager) (*GameManager, *Game) {
+	t.Helper()
+	manager := migratingTestManager(t, newMigratingTestDelegate(2), storage)
 	game, err := manager.NewDefaultGame()
 	if err != nil {
+		t.Fatal(err)
+	}
+	move := game.MoveByName("Test").(*testMove)
+	move.ScoreIncrement = 3
+	if err := <-game.ProposeMove(move, game.CurrentState().CurrentPlayerIndex()); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-game.ProposeMove(game.MoveByName("Start Durable Timer"), AdminPlayerIndex); err != nil {
 		t.Fatal(err)
 	}
 	return manager, game
+}
+
+// agedMoveRecord returns a stored move as a binary at revision stored it.
+func agedMoveRecord(t *testing.T, record *MoveStorageRecord, revision int) *MoveStorageRecord {
+	t.Helper()
+	if record == nil {
+		return nil
+	}
+	aged := *record
+	aged.Revision = revision
+	if revision < 2 {
+		for legacy, current := range legacyMoveNames {
+			if aged.Name == current {
+				aged.Name = legacy
+			}
+		}
+		var properties map[string]json.RawMessage
+		if err := json.Unmarshal(aged.Blob, &properties); err != nil {
+			t.Fatal(err)
+		}
+		if increment, ok := properties["ScoreIncrement"]; ok {
+			properties["Increment"] = increment
+			delete(properties, "ScoreIncrement")
+		}
+		blob, err := json.Marshal(properties)
+		if err != nil {
+			t.Fatal(err)
+		}
+		aged.Blob = blob
+	}
+	return &aged
+}
+
+// agedStoredState returns a stored state as a binary at revision stored it.
+func agedStoredState(t *testing.T, record StateStorageRecord, revision int) StateStorageRecord {
+	t.Helper()
+	return editStoredState(t, record, func(envelope map[string]interface{}) {
+		delete(envelope, "Revision")
+		if revision != 0 {
+			envelope["Revision"] = revision
+		}
+		if revision < 2 {
+			timers, _ := envelope["Timers"].([]interface{})
+			for _, raw := range timers {
+				move, ok := raw.(map[string]interface{})["Move"].(map[string]interface{})
+				if !ok {
+					continue
+				}
+				for legacy, current := range legacyMoveNames {
+					if move["Name"] == current {
+						move["Name"] = legacy
+					}
+				}
+			}
+		}
+		if revision < 1 {
+			for _, raw := range envelope["Players"].([]interface{}) {
+				player := raw.(map[string]interface{})
+				player["Points"] = player["Score"]
+				delete(player, "Score")
+			}
+			delete(envelope["Game"].(map[string]interface{}), "MyIntSlice")
+		}
+	})
+}
+
+// ageStoredGame rewrites every stored state and move of a game, in place, as
+// a binary at revision stored them.
+func ageStoredGame(t *testing.T, storage *testStorageManager, gameID string, revision int) {
+	t.Helper()
+	for version, record := range storage.states[gameID] {
+		storage.states[gameID][version] = agedStoredState(t, record, revision)
+	}
+	for version, record := range storage.moves[gameID] {
+		storage.moves[gameID][version] = agedMoveRecord(t, record, revision)
+	}
+}
+
+// storedGameSnapshot is everything stored for a game, for checking that
+// reading it does not change it.
+func storedGameSnapshot(t *testing.T, storage *testStorageManager, gameID string, upToVersion int) string {
+	t.Helper()
+	var result strings.Builder
+	for version := 0; version <= upToVersion; version++ {
+		fmt.Fprintf(&result, "%d: %s\n", version, storage.states[gameID][version])
+		if move := storage.moves[gameID][version]; move != nil {
+			blob, err := json.Marshal(move)
+			if err != nil {
+				t.Fatal(err)
+			}
+			fmt.Fprintf(&result, "%d move: %s\n", version, blob)
+		}
+	}
+	return result.String()
 }
 
 // editStoredState decodes a stored state envelope, lets edit change it, and
@@ -160,7 +278,7 @@ func requireStoredRevisionError(t *testing.T, err error, reason error, kind Stor
 	if !stderrors.Is(err, reason) {
 		t.Fatalf("error %q does not match %q", err, reason)
 	}
-	for _, other := range []error{ErrStoredRevisionNewer, ErrStoredRevisionNoMigration, ErrStoredRevisionInvalid} {
+	for _, other := range []error{ErrStoredRevisionNewer, ErrStoredRevisionMigrationFailed, ErrStoredRevisionInvalid} {
 		if other != reason && stderrors.Is(err, other) {
 			t.Fatalf("error %q also matches %q", err, other)
 		}
@@ -175,264 +293,483 @@ func requireStoredRevisionError(t *testing.T, err error, reason error, kind Stor
 	return revisionErr
 }
 
-func TestStoredRevisionOfDelegate(t *testing.T) {
+func TestStoredRevisionsDeclaration(t *testing.T) {
 	manager, _ := durableTimerTestGame(t, newTestStorageManager())
 	if got := manager.storedRevision(); got != 0 {
 		t.Errorf("a delegate without StoredRevision had revision %d; want 0", got)
 	}
-	manager, _ = revisionedTimerTestGame(t, 4)
-	if got := manager.storedRevision(); got != 4 {
-		t.Errorf("declared revision was %d; want 4", got)
+	manager = migratingTestManager(t, newMigratingTestDelegate(2), newTestStorageManager())
+	if got := manager.storedRevision(); got != 2 {
+		t.Errorf("declared revision was %d; want 2", got)
 	}
-	negative := &revisionedTestDelegate{testGameDelegate: durableTimerTestDelegate(), revision: -1}
-	if _, err := NewGameManager(negative, newTestStorageManager()); err == nil {
+	if _, err := NewGameManager(newMigratingTestDelegate(-1), newTestStorageManager()); err == nil {
 		t.Error("a delegate declaring a negative stored revision was accepted")
+	}
+
+	// Declaring a revision without the hooks to migrate up to it is refused;
+	// declaring revision zero that way is fine.
+	if _, err := NewGameManager(&declaringOnlyTestDelegate{durableTimerTestDelegate(), 1}, newTestStorageManager()); err == nil {
+		t.Error("a delegate declaring a stored revision without migration hooks was accepted")
+	} else if !strings.Contains(err.Error(), "StoredRevisions") {
+		t.Errorf("error %q does not say what to implement", err)
+	}
+	if _, err := NewGameManager(&declaringOnlyTestDelegate{durableTimerTestDelegate(), 0}, newTestStorageManager()); err != nil {
+		t.Errorf("a delegate declaring stored revision zero without hooks was refused: %v", err)
 	}
 }
 
-func TestStoredStateRevisionGuard(t *testing.T) {
-	tests := []struct {
-		description string
-		binary      int
-		stored      int
-		reason      error
-	}{
-		{"unstamped state, delegate without revisions", 0, 0, nil},
-		{"newer than a delegate without revisions", 0, 1, ErrStoredRevisionNewer},
-		{"negative, delegate without revisions", 0, -1, ErrStoredRevisionInvalid},
-		{"same revision", 2, 2, nil},
-		{"newer than the binary", 2, 3, ErrStoredRevisionNewer},
-		{"older than the binary", 2, 1, ErrStoredRevisionNoMigration},
-		{"unstamped, older than the binary", 2, 0, ErrStoredRevisionNoMigration},
-		{"negative", 2, -1, ErrStoredRevisionInvalid},
+// declaringOnlyTestDelegate implements StoredRevisionDelegate but not the
+// migration hooks.
+type declaringOnlyTestDelegate struct {
+	*testGameDelegate
+	revision int
+}
+
+func (d *declaringOnlyTestDelegate) StoredRevision() int { return d.revision }
+
+// (a) A game stored at each older revision loads with its values intact.
+func TestGameStoredAtOlderRevisionLoads(t *testing.T) {
+	for _, stored := range []int{0, 1, 2} {
+		t.Run(fmt.Sprintf("stored at revision %d", stored), func(t *testing.T) {
+			storage := newTestStorageManager()
+			original, game := migratingTestGame(t, storage)
+			gameID, version := game.ID(), game.Version()
+			scorer := game.State(0).CurrentPlayerIndex()
+			original.freezeGame(game)
+			ageStoredGame(t, storage, gameID, stored)
+			before := storedGameSnapshot(t, storage, gameID, version)
+
+			manager := migratingTestManager(t, newMigratingTestDelegate(2), storage)
+			loaded := manager.ModifiableGame(gameID)
+			if loaded == nil {
+				t.Fatal("the stored game did not load")
+			}
+			if loaded.Version() != version {
+				t.Fatalf("loaded at version %d; want %d", loaded.Version(), version)
+			}
+			gameState, players := concreteStates(loaded.CurrentState())
+			if gameState == nil {
+				t.Fatal("the current state did not load")
+			}
+			// The renamed player property kept its value.
+			if got := players[scorer].Score; got != 3 {
+				t.Errorf("player %d has score %d after loading; want 3", scorer, got)
+			}
+			// The added game property has its default only where it was absent.
+			wantSlice := []int{}
+			if stored < 1 {
+				wantSlice = []int{7, 7}
+			}
+			if !reflect.DeepEqual(append([]int{}, gameState.MyIntSlice...), wantSlice) {
+				t.Errorf("MyIntSlice is %v after loading; want %v", gameState.MyIntSlice, wantSlice)
+			}
+			if !gameState.Timer.Active() {
+				t.Error("the durable timer is not active after loading")
+			}
+
+			// The renamed move, and its renamed property, load.
+			move, err := loaded.Move(1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if move.Info().Name() != "Test" || move.(*testMove).ScoreIncrement != 3 {
+				t.Errorf("move 1 loaded as %q with increment %d; want Test with 3", move.Info().Name(), move.(*testMove).ScoreIncrement)
+			}
+
+			// Reading never rewrites what is stored.
+			if after := storedGameSnapshot(t, storage, gameID, version); after != before {
+				t.Errorf("loading changed what is stored:\n%s\nwas\n%s", after, before)
+			}
+		})
 	}
-	for _, test := range tests {
-		t.Run(test.description, func(t *testing.T) {
-			manager, game := revisionedTimerTestGame(t, test.binary)
-			record := game.CurrentState().StorageRecord()
-			if bytes.Contains(record, []byte("Revision")) {
-				t.Fatal("the engine wrote a revision")
+}
+
+// (b) and (c): a history that crosses a revision bump reads as one history,
+// and a live game converges: what it stores next is at the current revision.
+func TestMixedRevisionHistoryAndConvergence(t *testing.T) {
+	storage := newTestStorageManager()
+	original, game := migratingTestGame(t, storage)
+	gameID, oldVersion := game.ID(), game.Version()
+	scorer := game.State(0).CurrentPlayerIndex()
+	original.freezeGame(game)
+	ageStoredGame(t, storage, gameID, 0)
+	before := storedGameSnapshot(t, storage, gameID, oldVersion)
+
+	manager := migratingTestManager(t, newMigratingTestDelegate(2), storage)
+	loaded := manager.ModifiableGame(gameID)
+	if loaded == nil {
+		t.Fatal("the stored game did not load")
+	}
+	move := loaded.MoveByName("Test").(*testMove)
+	move.ScoreIncrement = 1
+	secondScorer := loaded.CurrentState().CurrentPlayerIndex()
+	if secondScorer == scorer {
+		t.Fatal("fixture expected the turn to have passed")
+	}
+	if err := <-loaded.ProposeMove(move, secondScorer); err != nil {
+		t.Fatal(err)
+	}
+	// A fix-up move may follow, so the head is at least one version on.
+	head := loaded.Version()
+	if head <= oldVersion {
+		t.Fatalf("the game is at version %d; want more than %d", head, oldVersion)
+	}
+
+	// The old rows are exactly as they were; the new ones are stamped current.
+	if after := storedGameSnapshot(t, storage, gameID, oldVersion); after != before {
+		t.Errorf("playing on rewrote older rows:\n%s\nwas\n%s", after, before)
+	}
+	for version := oldVersion + 1; version <= head; version++ {
+		var envelope struct{ Revision int }
+		if err := json.Unmarshal(storage.states[gameID][version], &envelope); err != nil {
+			t.Fatal(err)
+		}
+		if envelope.Revision != 2 {
+			t.Errorf("new state %d is stamped revision %d; want 2", version, envelope.Revision)
+		}
+		if got := storage.moves[gameID][version]; got.Revision != 2 {
+			t.Errorf("new move %d is stored at revision %d; want 2", version, got.Revision)
+		}
+	}
+	if got := storage.moves[gameID][oldVersion+1]; got.Name != "Test" {
+		t.Errorf("the new move is stored as %q; want Test", got.Name)
+	}
+	if got := storage.moves[gameID][1]; got.Revision != 0 || got.Name != "Legacy Test" {
+		t.Errorf("the old move is stored as %q at revision %d; want Legacy Test at 0", got.Name, got.Revision)
+	}
+
+	// Uninflated records across the bump all read at the current revision,
+	// from a cold cache and from the one the writer extends.
+	for _, fresh := range []bool{false, true} {
+		reader := loaded
+		if fresh {
+			reader = manager.Game(gameID)
+		}
+		records := reader.MoveRecords(0)
+		if len(records) != head {
+			t.Fatalf("got %d move records; want %d", len(records), head)
+		}
+		wantNames := []string{"Test", "Advance Current Player", "Start Durable Timer", "Test"}
+		for i, record := range records {
+			if record.Revision != 2 || strings.Contains(record.Name, "Legacy") {
+				t.Errorf("move record %d (fresh %v) is %q at revision %d; want the current name at 2", i+1, fresh, record.Name, record.Revision)
 			}
-			if test.stored != 0 {
-				record = stampedStoredState(t, record, test.stored)
+			if i < len(wantNames) && record.Name != wantNames[i] {
+				t.Errorf("move record %d (fresh %v) is %q; want %q", i+1, fresh, record.Name, wantNames[i])
 			}
-			result, err := manager.stateFromRecord(record, game.Version())
-			if test.reason == nil {
-				if err != nil {
-					t.Fatalf("load failed: %v", err)
-				}
-				if result == nil {
-					t.Fatal("load returned no state")
-				}
-				return
+		}
+		for version := 1; version <= len(wantNames); version++ {
+			inflated, err := reader.Move(version)
+			if err != nil {
+				t.Fatalf("move %d: %v", version, err)
 			}
-			if result != nil {
+			if inflated.Info().Name() != wantNames[version-1] {
+				t.Errorf("move %d inflated as %q; want %q", version, inflated.Info().Name(), wantNames[version-1])
+			}
+		}
+		// Client move metadata is built from a raw stored record.
+		raw, err := storage.Move(gameID, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		moveJSON, err := reader.MoveJSONForPlayer(AdminPlayerIndex, raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		blob, err := json.Marshal(moveJSON)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(blob), "Legacy") || strings.Contains(string(blob), "Revision") {
+			t.Errorf("client move JSON shows stored-only details: %s", blob)
+		}
+	}
+
+	// Historical states on both sides of the bump load in the current shape.
+	for version, want := range map[int][2]int{0: {0, 0}, 1: {3, 0}, oldVersion: {3, 0}, oldVersion + 1: {3, 1}, head: {3, 1}} {
+		state := loaded.State(version)
+		if state == nil {
+			t.Fatalf("historical state %d did not load", version)
+		}
+		gameState, players := concreteStates(state)
+		if got := [2]int{players[scorer].Score, players[secondScorer].Score}; got != want {
+			t.Errorf("state %d has scores %v; want %v", version, got, want)
+		}
+		if !reflect.DeepEqual(append([]int{}, gameState.MyIntSlice...), []int{7, 7}) {
+			t.Errorf("state %d has MyIntSlice %v; want [7 7]", version, gameState.MyIntSlice)
+		}
+	}
+}
+
+// (d) A durable timer stored at an older revision is rediscovered, its
+// completion move is migrated, and it fires.
+func TestDurableTimerStoredAtOlderRevisionFires(t *testing.T) {
+	for _, stored := range []int{0, 1} {
+		t.Run(fmt.Sprintf("stored at revision %d", stored), func(t *testing.T) {
+			storage := newTestStorageManager()
+			original, game := migratingTestGame(t, storage)
+			gameID, version := game.ID(), game.Version()
+			original.freezeGame(game)
+			ageStoredGame(t, storage, gameID, stored)
+			if !bytes.Contains(storage.states[gameID][version], []byte("Legacy Draw")) {
+				t.Fatal("fixture did not age the timer's completion move")
+			}
+
+			manager := migratingTestManager(t, newMigratingTestDelegate(2), storage)
+			if err := manager.Internals().RestoreTimers(); err != nil {
+				t.Fatal(err)
+			}
+			state, err := manager.stateFromRecord(storage.states[gameID][version], version)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gameState, _ := concreteStates(state)
+			embedded := gameState.Timer.(*timer).Move
+			if embedded == nil || embedded.Name != "Draw Card" || embedded.Revision != 2 {
+				t.Fatalf("the embedded completion move loaded as %+v; want Draw Card at revision 2", embedded)
+			}
+
+			fired, err := manager.timers.ForceNextTimerWithError()
+			if !fired || err != nil {
+				t.Fatalf("the migrated timer did not fire: fired %v, err %v", fired, err)
+			}
+			loaded := manager.ModifiableGame(gameID)
+			if loaded == nil || loaded.Version() != version+1 {
+				t.Fatal("the timer's completion move did not advance the game")
+			}
+			completion, err := loaded.Move(version + 1)
+			if err != nil || completion.Info().Name() != "Draw Card" {
+				t.Fatalf("the completion move was %v, err %v; want Draw Card", completion, err)
+			}
+			if manager.timers.ForceNextTimer() {
+				t.Fatal("timer completion was scheduled more than once")
+			}
+		})
+	}
+}
+
+// (e) A failing step names itself, wraps the delegate's error, and loads
+// nothing.
+func TestFailingMigrationStepIsNamed(t *testing.T) {
+	storage := newTestStorageManager()
+	original, game := migratingTestGame(t, storage)
+	gameID, version := game.ID(), game.Version()
+	original.freezeGame(game)
+	ageStoredGame(t, storage, gameID, 0)
+
+	requireStep := func(t *testing.T, err error, kind StoredRecordKind, from int, wrapped error) *StoredRevisionError {
+		t.Helper()
+		revisionErr := requireStoredRevisionError(t, err, ErrStoredRevisionMigrationFailed, kind, 0, 2)
+		if revisionErr.StepFrom != from || revisionErr.StepTo != from+1 {
+			t.Errorf("error names step %d to %d; want %d to %d", revisionErr.StepFrom, revisionErr.StepTo, from, from+1)
+		}
+		if wrapped != nil && !stderrors.Is(err, wrapped) {
+			t.Errorf("error %q does not wrap the delegate's error", err)
+		}
+		for _, want := range []string{
+			revisionErr.GameType, string(kind), fmt.Sprintf("from revision %d to %d", from, from+1),
+		} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("error %q does not mention %q", err, want)
+			}
+		}
+		return revisionErr
+	}
+
+	t.Run("state", func(t *testing.T) {
+		delegate := newMigratingTestDelegate(2)
+		delegate.failState = 1
+		manager := migratingTestManager(t, delegate, storage)
+		state, err := manager.stateFromRecord(storage.states[gameID][version], version)
+		if state != nil {
+			t.Error("a failed migration still returned a state")
+		}
+		revisionErr := requireStep(t, err, StoredRecordState, 1, errTestMigration)
+		if revisionErr.Version != version {
+			t.Errorf("error names version %d; want %d", revisionErr.Version, version)
+		}
+		stampStoredRevisionGameID(err, gameID)
+		if !strings.Contains(err.Error(), gameID) {
+			t.Errorf("error %q does not name the game", err)
+		}
+		if manager.ModifiableGame(gameID) != nil {
+			if manager.ModifiableGame(gameID).CurrentState() != nil {
+				t.Error("a game whose state could not be migrated still has a current state")
+			}
+		}
+	})
+
+	t.Run("state panic", func(t *testing.T) {
+		delegate := newMigratingTestDelegate(2)
+		delegate.panicState = 0
+		manager := migratingTestManager(t, delegate, storage)
+		_, err := manager.stateFromRecord(storage.states[gameID][version], version)
+		requireStep(t, err, StoredRecordState, 0, nil)
+		if !strings.Contains(err.Error(), "panicked") {
+			t.Errorf("error %q does not say the migration panicked", err)
+		}
+	})
+
+	t.Run("state shape", func(t *testing.T) {
+		delegate := newMigratingTestDelegate(2)
+		delegate.corruptState = func(raw *RawState) { raw.Players = raw.Players[:1] }
+		manager := migratingTestManager(t, delegate, storage)
+		_, err := manager.stateFromRecord(storage.states[gameID][version], version)
+		requireStep(t, err, StoredRecordState, 0, nil)
+		if !strings.Contains(err.Error(), "number of players") {
+			t.Errorf("error %q does not say what the migration broke", err)
+		}
+	})
+
+	t.Run("move", func(t *testing.T) {
+		delegate := newMigratingTestDelegate(2)
+		delegate.failMove = 1
+		manager := migratingTestManager(t, delegate, storage)
+		// States at versions without a timer still load; moves do not.
+		loaded := manager.Game(gameID)
+		if loaded == nil {
+			t.Fatal("the game record did not load")
+		}
+		move, err := loaded.Move(1)
+		if move != nil {
+			t.Error("a failed migration still returned a move")
+		}
+		revisionErr := requireStep(t, err, StoredRecordMove, 1, errTestMigration)
+		if revisionErr.GameID != gameID || revisionErr.Version != 1 {
+			t.Errorf("error names game %q version %d; want %q version 1", revisionErr.GameID, revisionErr.Version, gameID)
+		}
+		if records := loaded.MoveRecords(0); records != nil {
+			t.Error("uninflated move records were returned despite a failed migration")
+		}
+		// The timer's embedded move fails the state it is stored in.
+		_, err = manager.stateFromRecord(storage.states[gameID][version], version)
+		requireStep(t, err, StoredRecordTimerMove, 1, errTestMigration)
+	})
+}
+
+// Renaming a property that holds an active timer is not supported, and fails
+// the load rather than losing the timer. Removing one that is idle is fine.
+func TestMigrationCannotLoseAnActiveTimer(t *testing.T) {
+	storage := newTestStorageManager()
+	original, game := migratingTestGame(t, storage)
+	gameID, version := game.ID(), game.Version()
+	original.freezeGame(game)
+	ageStoredGame(t, storage, gameID, 0)
+
+	delegate := newMigratingTestDelegate(2)
+	manager := migratingTestManager(t, delegate, storage)
+	renameTimerRef := func(record StateStorageRecord) StateStorageRecord {
+		return editStoredState(t, record, func(envelope map[string]interface{}) {
+			for _, raw := range envelope["Timers"].([]interface{}) {
+				ref := raw.(map[string]interface{})["Ref"].(map[string]interface{})
+				ref["PropName"] = "TimerBeforeItWasRenamed"
+			}
+		})
+	}
+	_, err := manager.stateFromRecord(renameTimerRef(storage.states[gameID][version]), version)
+	if err == nil {
+		t.Fatal("a stored active timer whose property is gone was silently dropped")
+	}
+	if !strings.Contains(err.Error(), "timer") {
+		t.Errorf("error %q does not say a timer was the problem", err)
+	}
+	// Version 1 has the timer property but it was never started.
+	if _, err := manager.stateFromRecord(renameTimerRef(storage.states[gameID][1]), 1); err != nil {
+		t.Errorf("a stored idle timer whose property is gone failed the load: %v", err)
+	}
+}
+
+// (f) Data newer than the binary is still refused, as is an invalid stamp.
+func TestStoredRevisionNewerThanBinaryIsRefused(t *testing.T) {
+	storage := newTestStorageManager()
+	original, game := migratingTestGame(t, storage)
+	gameID, version := game.ID(), game.Version()
+	original.freezeGame(game)
+
+	for _, test := range []struct {
+		binary, stored int
+		reason         error
+	}{
+		{2, 3, ErrStoredRevisionNewer},
+		{1, 2, ErrStoredRevisionNewer},
+		{0, 2, ErrStoredRevisionNewer},
+		{2, -1, ErrStoredRevisionInvalid},
+		{0, -1, ErrStoredRevisionInvalid},
+	} {
+		t.Run(fmt.Sprintf("binary %d stored %d", test.binary, test.stored), func(t *testing.T) {
+			var delegate GameDelegate = durableTimerTestDelegate()
+			if test.binary != 0 {
+				delegate = newMigratingTestDelegate(test.binary)
+			}
+			manager := migratingTestManager(t, delegate, storage)
+			record := stampedStoredState(t, storage.states[gameID][version], test.stored)
+			state, err := manager.stateFromRecord(record, version)
+			if state != nil {
 				t.Error("a refused load still returned a state")
 			}
 			revisionErr := requireStoredRevisionError(t, err, test.reason, StoredRecordState, test.stored, test.binary)
-			if revisionErr.GameType != manager.Delegate().Name() || revisionErr.Version != game.Version() {
-				t.Errorf("error named game type %q version %d; want %q version %d",
-					revisionErr.GameType, revisionErr.Version, manager.Delegate().Name(), game.Version())
+			if revisionErr.GameType != manager.Delegate().Name() || revisionErr.Version != version {
+				t.Errorf("error named %q version %d", revisionErr.GameType, revisionErr.Version)
 			}
-			for _, want := range []string{manager.Delegate().Name(), "state", "version"} {
-				if !strings.Contains(err.Error(), want) {
-					t.Errorf("error %q does not mention %q", err, want)
-				}
-			}
-		})
-	}
-}
 
-func TestStoredStateRevisionErrorNamesGame(t *testing.T) {
-	manager, game := revisionedTimerTestGame(t, 0)
-	storage := manager.Storage().(*revisionStampingStorage)
-	storage.stateRevisions[game.Version()] = 7
-
-	if state := game.State(game.Version()); state != nil {
-		t.Fatal("a state newer than the binary was loaded")
-	}
-	// Game.State reports failure as nil, so check the error it logs directly.
-	record, err := storage.State(game.ID(), game.Version())
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = manager.stateFromRecord(record, game.Version())
-	stampStoredRevisionGameID(err, game.ID())
-	revisionErr := requireStoredRevisionError(t, err, ErrStoredRevisionNewer, StoredRecordState, 7, 0)
-	if revisionErr.GameID != game.ID() || !strings.Contains(err.Error(), game.ID()) {
-		t.Errorf("error %q does not name game %q", err, game.ID())
-	}
-}
-
-func TestStoredMoveRevisionGuard(t *testing.T) {
-	tests := []struct {
-		description string
-		binary      int
-		stored      int
-		reason      error
-	}{
-		{"unstamped move, delegate without revisions", 0, 0, nil},
-		{"newer than a delegate without revisions", 0, 1, ErrStoredRevisionNewer},
-		{"negative, delegate without revisions", 0, -1, ErrStoredRevisionInvalid},
-		{"same revision", 2, 2, nil},
-		{"newer than the binary", 2, 3, ErrStoredRevisionNewer},
-		{"older than the binary", 2, 1, ErrStoredRevisionNoMigration},
-		{"unstamped, older than the binary", 2, 0, ErrStoredRevisionNoMigration},
-		{"negative", 2, -1, ErrStoredRevisionInvalid},
-	}
-	for _, test := range tests {
-		t.Run(test.description, func(t *testing.T) {
-			manager, game := revisionedTimerTestGame(t, test.binary)
-			storage := manager.Storage().(*revisionStampingStorage)
-			version := game.Version()
-			storage.moveRevisions[version] = test.stored
-			record, err := storage.Move(game.ID(), version)
-			if err != nil || record == nil {
-				t.Fatalf("no stored move to test with: %v", err)
-			}
-			game.cachedHistoricalMoves.Store(nil)
-
-			move, err := game.Move(version)
-			records := game.MoveRecords(version)
-			if test.reason == nil {
-				if err != nil {
-					t.Fatalf("load failed: %v", err)
-				}
-				if move == nil || move.Info().Name() != record.Name {
-					t.Fatal("load did not return the stored move")
-				}
-				if len(records) != version {
-					t.Fatalf("got %d move records; want %d", len(records), version)
-				}
-				return
-			}
+			loaded := manager.Game(gameID)
+			stored := *storage.moves[gameID][1]
+			stored.Revision = test.stored
+			move, err := stored.inflateForState(loaded, nil)
 			if move != nil {
 				t.Error("a refused load still returned a move")
 			}
-			if records != nil {
-				t.Error("uninflated move records were returned despite a refused revision")
+			revisionErr = requireStoredRevisionError(t, err, test.reason, StoredRecordMove, test.stored, test.binary)
+			if revisionErr.GameID != gameID || revisionErr.Version != 1 {
+				t.Errorf("error named game %q version %d", revisionErr.GameID, revisionErr.Version)
 			}
-			revisionErr := requireStoredRevisionError(t, err, test.reason, StoredRecordMove, test.stored, test.binary)
-			if revisionErr.GameType != manager.Delegate().Name() || revisionErr.GameID != game.ID() || revisionErr.Version != version {
-				t.Errorf("error named %q game %q version %d; want %q game %q version %d",
-					revisionErr.GameType, revisionErr.GameID, revisionErr.Version,
-					manager.Delegate().Name(), game.ID(), version)
-			}
-			for _, want := range []string{manager.Delegate().Name(), game.ID(), "move"} {
-				if !strings.Contains(err.Error(), want) {
-					t.Errorf("error %q does not mention %q", err, want)
-				}
-			}
-			if _, err := manager.Internals().InflateMoveStorageRecord(record, game); !stderrors.Is(err, test.reason) {
+			if _, err := manager.Internals().InflateMoveStorageRecord(&stored, loaded); !stderrors.Is(err, test.reason) {
 				t.Errorf("InflateMoveStorageRecord returned %v; want %v", err, test.reason)
 			}
+			if _, err := loaded.MoveJSONForPlayer(AdminPlayerIndex, &stored); !stderrors.Is(err, test.reason) {
+				t.Errorf("MoveJSONForPlayer returned %v; want %v", err, test.reason)
+			}
 		})
+	}
+
+	// A game whose head is newer than the binary does not load at all.
+	storage.states[gameID][version] = stampedStoredState(t, storage.states[gameID][version], 9)
+	manager := migratingTestManager(t, newMigratingTestDelegate(2), storage)
+	if state := manager.Game(gameID).State(version); state != nil {
+		t.Error("a state newer than the binary was loaded")
 	}
 }
 
+// A timer's embedded move inherits its envelope's revision; one that claims
+// a different one is refused.
 func TestTimerMoveInheritsEnvelopeRevision(t *testing.T) {
-	manager, game := revisionedTimerTestGame(t, 2)
-	version := game.Version()
-	unstamped := game.CurrentState().StorageRecord()
+	storage := newTestStorageManager()
+	original, game := migratingTestGame(t, storage)
+	gameID, version := game.ID(), game.Version()
+	original.freezeGame(game)
+	manager := migratingTestManager(t, newMigratingTestDelegate(2), storage)
+	stored := storage.states[gameID][version]
 
-	// The embedded move carries no revision of its own on disk.
-	loaded, err := manager.stateFromRecord(stampedStoredState(t, unstamped, 2), version)
-	if err != nil {
-		t.Fatal(err)
-	}
-	gameState, _ := concreteStates(loaded)
-	restored := gameState.Timer.(*timer)
-	if restored.Move == nil || restored.Move.Revision != 2 {
-		t.Fatalf("embedded timer move did not inherit the envelope's revision: %+v", restored.Move)
-	}
-	loaded.game = game
-	if _, err := restored.Move.inflateForState(game, loaded); err != nil {
-		t.Fatalf("embedded timer move at the envelope's revision did not inflate: %v", err)
-	}
-	if bytes.Contains(loaded.StorageRecord(), []byte("Revision")) {
-		t.Error("a revision was written to storage for an embedded timer move")
-	}
-
-	// An embedded move that repeats its envelope's revision is fine.
-	if _, err := manager.stateFromRecord(stampTimerMoves(t, stampedStoredState(t, unstamped, 2), 2), version); err != nil {
+	if _, err := manager.stateFromRecord(stampTimerMoves(t, stored, 2), version); err != nil {
 		t.Fatalf("embedded move agreeing with its envelope was refused: %v", err)
 	}
-
-	// One that disagrees with its envelope, either way, or is negative, is not.
 	for _, embedded := range []int{1, 3, -1} {
-		_, err := manager.stateFromRecord(stampTimerMoves(t, stampedStoredState(t, unstamped, 2), embedded), version)
+		_, err := manager.stateFromRecord(stampTimerMoves(t, stored, embedded), version)
 		requireStoredRevisionError(t, err, ErrStoredRevisionInvalid, StoredRecordTimerMove, embedded, 2)
 	}
-
-	// A newer or older envelope is refused as a whole, embedded moves included.
-	_, err = manager.stateFromRecord(stampedStoredState(t, unstamped, 3), version)
-	requireStoredRevisionError(t, err, ErrStoredRevisionNewer, StoredRecordState, 3, 2)
-	_, err = manager.stateFromRecord(unstamped, version)
-	requireStoredRevisionError(t, err, ErrStoredRevisionNoMigration, StoredRecordState, 0, 2)
 }
 
-func TestTimerMoveRevisionGuardWithoutRevisions(t *testing.T) {
-	manager, game := revisionedTimerTestGame(t, 0)
-	unstamped := game.CurrentState().StorageRecord()
-	for _, embedded := range []int{1, -1} {
-		_, err := manager.stateFromRecord(stampTimerMoves(t, unstamped, embedded), game.Version())
-		requireStoredRevisionError(t, err, ErrStoredRevisionInvalid, StoredRecordTimerMove, embedded, 0)
-	}
-}
-
-func TestTimerMoveRevisionGuardWhenFiring(t *testing.T) {
-	for _, test := range []struct {
-		description string
-		embedded    int
-		reason      error
-	}{
-		{"newer", 3, ErrStoredRevisionNewer},
-		{"older", 1, ErrStoredRevisionNoMigration},
-		{"negative", -1, ErrStoredRevisionInvalid},
-	} {
-		t.Run(test.description, func(t *testing.T) {
-			manager, game := revisionedTimerTestGame(t, 2)
-			version := game.Version()
-			gameState, _ := concreteStates(game.CurrentState())
-			gameState.Timer.(*timer).Move.Revision = test.embedded
-
-			fired, err := manager.timers.ForceNextTimerWithError()
-			if !fired {
-				t.Fatal("the durable timer was not scheduled")
-			}
-			requireStoredRevisionError(t, err, test.reason, StoredRecordMove, test.embedded, 2)
-			if game.Version() != version {
-				t.Fatal("a timer move at a refused revision advanced the game")
-			}
-		})
-	}
-}
-
-func TestTimerStartedInMemoryFiresAtDeclaredRevision(t *testing.T) {
-	manager, game := revisionedTimerTestGame(t, 2)
-	version := game.Version()
-	fired, err := manager.timers.ForceNextTimerWithError()
-	if !fired || err != nil {
-		t.Fatalf("timer started by this binary did not fire: fired %v, err %v", fired, err)
-	}
-	if game.Version() != version+1 {
-		t.Fatalf("timer completion left the game at version %d; want %d", game.Version(), version+1)
-	}
-}
-
-// Nothing writes a stamp yet, so what is stored is exactly what was stored
-// before revisions existed, whether or not the delegate declares one.
-func TestStoredRevisionIsNeverWritten(t *testing.T) {
-	for _, revision := range []int{0, 2} {
-		manager, game := revisionedTimerTestGame(t, revision)
-		storage := manager.Storage().(*revisionStampingStorage).testStorageManager
+// (g) A game whose delegate declares no revision stores exactly what it did
+// before revisions existed; one that does is stamped, on the storage path
+// only.
+func TestStoredRevisionStamping(t *testing.T) {
+	t.Run("no declared revision", func(t *testing.T) {
+		storage := newTestStorageManager()
+		_, game := durableTimerTestGame(t, storage)
 		for version, record := range storage.states[game.ID()] {
 			if bytes.Contains(record, []byte("Revision")) {
-				t.Errorf("delegate revision %d: stored state %d carries a revision: %s", revision, version, record)
+				t.Errorf("stored state %d carries a revision: %s", version, record)
 			}
-		}
-		if len(storage.moves[game.ID()]) == 0 {
-			t.Fatal("no stored moves to check")
 		}
 		for version, move := range storage.moves[game.ID()] {
 			if move == nil {
@@ -442,12 +779,45 @@ func TestStoredRevisionIsNeverWritten(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if move.Revision != 0 || bytes.Contains(blob, []byte("Revision")) {
-				t.Errorf("delegate revision %d: stored move %d carries a revision: %s", revision, version, blob)
+			if bytes.Contains(blob, []byte("Revision")) {
+				t.Errorf("stored move %d carries a revision: %s", version, blob)
 			}
 		}
-		for _, player := range []PlayerIndex{0, ObserverPlayerIndex, AdminPlayerIndex} {
-			viewerJSON, err := game.JSONForPlayer(player, nil)
+		requireNoRevisionInViewerJSON(t, game)
+	})
+
+	t.Run("declared revision", func(t *testing.T) {
+		storage := newTestStorageManager()
+		_, game := migratingTestGame(t, storage)
+		for version := 0; version <= game.Version(); version++ {
+			var envelope struct {
+				Revision int
+				Timers   []struct{ Move map[string]json.RawMessage }
+			}
+			if err := json.Unmarshal(storage.states[game.ID()][version], &envelope); err != nil {
+				t.Fatal(err)
+			}
+			if envelope.Revision != 2 {
+				t.Errorf("stored state %d is stamped revision %d; want 2", version, envelope.Revision)
+			}
+			for _, timer := range envelope.Timers {
+				if _, ok := timer.Move["Revision"]; ok {
+					t.Errorf("stored state %d stamps a timer's embedded move, which inherits its envelope's revision", version)
+				}
+			}
+			if move := storage.moves[game.ID()][version]; move != nil && move.Revision != 2 {
+				t.Errorf("stored move %d is stamped revision %d; want 2", version, move.Revision)
+			}
+		}
+		requireNoRevisionInViewerJSON(t, game)
+	})
+}
+
+func requireNoRevisionInViewerJSON(t *testing.T, game *Game) {
+	t.Helper()
+	for _, player := range []PlayerIndex{0, ObserverPlayerIndex, AdminPlayerIndex} {
+		for version := 0; version <= game.Version(); version++ {
+			viewerJSON, err := game.JSONForPlayer(player, game.State(version))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -456,9 +826,58 @@ func TestStoredRevisionIsNeverWritten(t *testing.T) {
 				t.Fatal(err)
 			}
 			if bytes.Contains(blob, []byte("Revision")) {
-				t.Errorf("delegate revision %d: viewer JSON for player %d carries a revision", revision, player)
+				t.Errorf("viewer JSON for player %d at version %d carries a revision", player, version)
 			}
 		}
+		for version := 1; version <= game.Version(); version++ {
+			record, err := game.Manager().Storage().Move(game.ID(), version)
+			if err != nil {
+				t.Fatal(err)
+			}
+			moveJSON, err := game.MoveJSONForPlayer(player, record)
+			if err != nil {
+				t.Fatal(err)
+			}
+			blob, err := json.Marshal(moveJSON)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if bytes.Contains(blob, []byte("Revision")) {
+				t.Errorf("move JSON for player %d at version %d carries a revision", player, version)
+			}
+		}
+	}
+}
+
+// A migration is handed private copies: the stored record a storage layer
+// or cache holds is never modified.
+func TestMigrationDoesNotModifyStoredRecords(t *testing.T) {
+	storage := newTestStorageManager()
+	original, game := migratingTestGame(t, storage)
+	gameID := game.ID()
+	original.freezeGame(game)
+	ageStoredGame(t, storage, gameID, 0)
+
+	manager := migratingTestManager(t, newMigratingTestDelegate(2), storage)
+	stored := storage.moves[gameID][1]
+	before := *stored
+	beforeBlob := string(stored.Blob)
+	migrated, err := manager.migratedMoveRecord(StoredRecordMove, gameID, stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if migrated == stored {
+		t.Fatal("an older record was migrated in place")
+	}
+	if migrated.Name != "Test" || migrated.Revision != 2 || !strings.Contains(string(migrated.Blob), "ScoreIncrement") {
+		t.Errorf("migrated record is %+v", migrated)
+	}
+	if stored.Name != before.Name || stored.Revision != before.Revision || string(stored.Blob) != beforeBlob {
+		t.Errorf("migration modified the stored record: %+v", stored)
+	}
+	// A record already current is handed back as it is, with no copy.
+	if again, err := manager.migratedMoveRecord(StoredRecordMove, gameID, migrated); err != nil || again != migrated {
+		t.Errorf("a current record was not returned as is: %v", err)
 	}
 }
 
