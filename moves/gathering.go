@@ -28,14 +28,16 @@ import (
 // neither is set. This allows both options to work on all selection moves.
 // checkRequireAdmin verifies that the proposer is the game administrator, if
 // the move was configured with WithRequireAdmin. Returns nil if the check
-// passes or is not configured. Used by CloseAllSeats and selection moves.
+// passes or is not configured. Used by CloseAllSeats.
+//
+// A player state with no [behaviors.GameAdministrator] has no administrator,
+// so nobody but the engine passes. That state is not reachable in a booted
+// game -- validateRequireAdminConfiguration refuses it at NewGameManager --
+// and it is deliberately NOT treated as "allowed": an admin-only move that
+// quietly opens to everyone is the failure this pair of checks exists to rule
+// out.
 func checkRequireAdmin(config boardgame.PropertyCollection, state boardgame.ImmutableState, proposer boardgame.PlayerIndex) error {
-	val, ok := config[configPropRequireAdmin]
-	if !ok {
-		return nil
-	}
-	requireAdmin, ok := val.(bool)
-	if !ok || !requireAdmin {
+	if !requiresAdmin(config) {
 		return nil
 	}
 
@@ -48,16 +50,39 @@ func checkRequireAdmin(config boardgame.PropertyCollection, state boardgame.Immu
 		return errors.New("only the game administrator can make this move")
 	}
 
-	player := state.ImmutablePlayerStates()[proposer]
-	// If the playerState doesn't have GameAdministrator, skip the check
-	// (backward compatible with games that don't use admin)
-	if _, ok := player.(behaviors.HasGameAdministrator); !ok {
-		return nil
-	}
-	if !behaviors.PlayerIsAdmin(player) {
+	// PlayerIsAdmin is false for a player state without GameAdministrator.
+	if !behaviors.PlayerIsAdmin(state.ImmutablePlayerStates()[proposer]) {
 		return errors.New("only the game administrator can make this move")
 	}
 	return nil
+}
+
+// requiresAdmin reports whether the configuration carries WithRequireAdmin.
+func requiresAdmin(config boardgame.PropertyCollection) bool {
+	requireAdmin, _ := config[configPropRequireAdmin].(bool)
+	return requireAdmin
+}
+
+// requireGameAdministrator is the shared boot check behind every admin-gated
+// move: the player state must embed [behaviors.GameAdministrator], because
+// that flag is the only thing an admin gate can consult. what names the gate
+// for the error; NewGameManager prefixes the move's name.
+func requireGameAdministrator(exampleState boardgame.ImmutableState, what string) error {
+	player := exampleState.ImmutablePlayerStates()[0]
+	if _, ok := player.(behaviors.HasGameAdministrator); !ok {
+		return errors.New(what + " restricts this move to the game administrator, but the player state does not implement behaviors.HasGameAdministrator, so no player could ever be the administrator. Embed behaviors.GameAdministrator in your player state")
+	}
+	return nil
+}
+
+// validateRequireAdminConfiguration is the boot half of WithRequireAdmin. It
+// runs from [Default.ValidConfiguration], which every move that accepts the
+// option chains to.
+func validateRequireAdminConfiguration(config boardgame.PropertyCollection, exampleState boardgame.ImmutableState) error {
+	if !requiresAdmin(config) {
+		return nil
+	}
+	return requireGameAdministrator(exampleState, "WithRequireAdmin")
 }
 
 func selectionIsUnique(config boardgame.PropertyCollection, defaultUnique bool) bool {
