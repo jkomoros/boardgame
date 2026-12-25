@@ -176,7 +176,7 @@ The framework is organized in clear layers from low-level engine to high-level t
 - **Web Framework:** gin-gonic/gin
 - **WebSocket:** gorilla/websocket
 - **Logging:** sirupsen/logrus
-- **Storage:** database/sql (MySQL), boltdb/bolt, filesystem, in-memory
+- **Storage:** database/sql (MySQL), go.etcd.io/bbolt, filesystem, in-memory
 - **Note:** Pre-generics Go (before 1.18) - relies heavily on code generation instead
 
 **Frontend (JavaScript):**
