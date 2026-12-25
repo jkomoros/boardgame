@@ -74,6 +74,82 @@ board `stacks` and matching `componentViews` to align independently sanitized
 layers. Supply `labelFor` to describe all visible occupants at each position.
 Secret Groups keeps Words, Key, and Revealed as separate stacks.
 
+## Change stored shape without breaking stored games
+
+Stored states and moves are decoded straight into your current structs. Rename
+a property and every stored game silently loses it; rename a move and its
+history stops loading. When games stored before a change must keep loading,
+give the delegate a stored revision and teach it each step:
+
+```go
+// StoredRevision is the revision this binary stores. Add one for every
+// change to what is persisted.
+func (g *gameDelegate) StoredRevision() int { return 2 }
+
+// MigrateState upgrades one stored state by exactly one revision.
+func (g *gameDelegate) MigrateState(from int, raw *boardgame.RawState) error {
+	switch from {
+	case 0: // 0 -> 1: players' Points became Score; games gained RoundLimit.
+		for _, player := range raw.Players {
+			if points, ok := player["Points"]; ok {
+				player["Score"] = points
+				delete(player, "Points")
+			}
+		}
+		if _, ok := raw.Game["RoundLimit"]; !ok {
+			raw.Game["RoundLimit"] = json.RawMessage(`10`)
+		}
+	case 1: // 1 -> 2 changed only moves.
+	default:
+		return fmt.Errorf("no state migration from revision %d", from)
+	}
+	return nil
+}
+
+// MigrateMove upgrades one stored move by exactly one revision. It sees every
+// stored move, including the completion moves of durable timers.
+func (g *gameDelegate) MigrateMove(from int, move *boardgame.RawMove) error {
+	if from == 1 && move.Name == "Take Points" { // 1 -> 2: the move was renamed.
+		move.Name = "Score"
+	}
+	return nil
+}
+```
+
+A migration edits the stored JSON of the properties you own (`raw.Game`,
+`raw.Players[i]`, `raw.Components[deck][i]`, `move.Properties`) and passes
+everything it does not mention through. Old revisions need no structs.
+
+Everything the binary stores is stamped with `StoredRevision`. On every load an
+older record is upgraded one step at a time, in memory, before your structs see
+it; a record from a newer binary is refused with a
+`boardgame.StoredRevisionError`, and a step that fails is named in one. Stored
+rows are never rewritten: a live game converges with its next move, a finished
+game is migrated on every read. So keep each step for as long as games stored
+at that revision may be read, keep steps pure, and fix a wrong step by fixing
+the function. A game that never declares a revision stores exactly the bytes it
+always did.
+
+Freeze real stored games (a scenario's history is one) before each bump and
+test that they load through the new binary with their meaning intact. Golden
+comparison ignores the stamp itself, but a bump that changes what is stored is
+a real difference: regenerate goldens and scenario histories at the bump.
+
+Not supported yet, because these cut across encodings the engine owns:
+
+- Adding, removing or reordering a deck's components. Stacks and boards store
+  deck indexes.
+- Reordering or renumbering an enum that is stored as a number, including the
+  phase enum, which every stored move records.
+- Renaming or removing a property that holds a `Timer` which is active in a
+  stored game. That load fails instead of losing the timer; removing one that
+  is idle is fine.
+- Rewriting the inside of an engine value (a stack, board, enum or timer).
+  Move such a value between keys whole.
+
+Migrations make old data readable. They do not make old moves legal under new
+rules; stored games are never replayed from their moves.
+
 ## Exercise the same engine
 
 Write a [scenario](scenario-replays.md) when a rule needs a reproducible sequence,

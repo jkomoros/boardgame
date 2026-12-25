@@ -3,8 +3,10 @@
 Date: 2026-12-25
 Issue: #184 ("support a way to change shape of objects over time with something like a
 Schema"). Related: #632, #263.
-Status: proposed; revised after two adversarial reviews (one against the code and the
-games repo, one on scope from a different model family). Nothing here is built.
+Status: delivery steps 1 (guard) and 2 (hooks, stamping, migrate-on-read) are built;
+steps 3 to 5 are not. Revised after two adversarial reviews (one against the code and
+the games repo, one on scope from a different model family). Authoring guide:
+`docs/game-authoring-patterns.md`, "Change stored shape without breaking stored games".
 
 ## The problem
 
@@ -216,3 +218,25 @@ Either can return later, opt-in, if fixtures leave a demonstrated gap.
 - How the mysql row mapper behaves when the new column is absent.
 - Whether codegen silently skips exported fields of unsupported types.
 - No Go was run for this design; all findings are from reading the code.
+
+## As built (steps 1 and 2)
+
+- The capability is `StoredRevisions`, which embeds `StoredRevisionDelegate`
+  (`StoredRevision() int`). Declaring a non-zero revision without the two hooks fails
+  `NewGameManager`.
+- `RawState` exposes `Game`, `Players` and `Components` as `RawProperties`
+  (`map[string]json.RawMessage`), plus read-only `Version()` and `NumPlayers()`. After
+  each step the engine checks that the number of players and the per-deck component
+  counts are unchanged.
+- `RawMove` exposes `Name`, `Properties` and read-only `Version()`, `Phase()`,
+  `Proposer()`.
+- Failures are `*StoredRevisionError`: `ErrStoredRevisionNewer`,
+  `ErrStoredRevisionInvalid`, or `ErrStoredRevisionMigrationFailed` with the failing
+  step and the delegate's wrapped error. A panicking hook is reported the same way.
+- MySQL: gorp cannot decode a column its struct lacks or insert one the table lacks, so
+  moves use explicit column lists and the binary runs on either side of migration 0026.
+- Raw readers found beyond the two in section 6: `Game.MoveRecords` (the moves package
+  reads names and phases uninflated) and `Game.MoveJSONForPlayer` (the server hands it
+  raw records). Both migrate.
+- A timer whose property is renamed fails the load when the timer is active; an idle
+  one whose property is gone is dropped.
