@@ -455,8 +455,19 @@ func TestProjectedMoveChoicesDeliveryOnlyAtRecoverableFrontier(t *testing.T) {
 	}
 	delayed := game.ProposeMove(move, 0)
 	<-storage.saved
-	intermediate := game.State(game.Version())
-	if snapshot := s.projectedMoveChoicesForBundle(game, intermediate, 0); snapshot == nil || snapshot.Status != projectedMoveChoicesStatusFailed {
+	// The save is durable but the main loop has not returned from it, so the
+	// resident game has not published the new head yet: a version it reports
+	// always has a state in storage, never the reverse. The unsettled durable
+	// head is what a request sees through a fresh copy.
+	if game.Version() != storage.blockVersion-1 {
+		t.Fatalf("resident game published version %d before its save returned", game.Version())
+	}
+	unsettled := manager.Game(game.ID())
+	if unsettled == nil || unsettled.Version() != storage.blockVersion {
+		t.Fatalf("fresh copy = %v; want durable version %d", unsettled, storage.blockVersion)
+	}
+	intermediate := unsettled.CurrentState()
+	if snapshot := s.projectedMoveChoicesForBundle(unsettled, intermediate, 0); snapshot == nil || snapshot.Status != projectedMoveChoicesStatusFailed {
 		t.Fatalf("current unsettled durable state choices = %#v; want explicit failure", snapshot)
 	}
 

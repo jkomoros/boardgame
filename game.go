@@ -35,35 +35,103 @@ const selfInitiatorSentinel = -1
 // be legal, and is evidence of a serious error in your game logic.
 var ErrTooManyFixUps = errors.New("we recursed deeply in fixup, which implies that ProposeFixUp has a move that is always legal")
 
+// gameHead is the immutable value Game.head points at. Never modify one after
+// it has been stored; publish a new one instead.
+type gameHead struct {
+	version  int
+	finished bool
+	winners  []PlayerIndex
+	modified time.Time
+}
+
+// versionedState is the immutable value Game.cachedCurrentState points at.
+type versionedState struct {
+	version int
+	state   ImmutableState
+}
+
 // A Game represents a specific game between a collection of Players; an
 // instantiation of a game of the given type. Create a new one with
 // GameManager.NewGame().
+//
+// Concurrency. Everything below applies once the call that produced the
+// Game (NewGame, Game, ModifiableGame) has returned; a game is registered with
+// its manager before set-up finishes writing it.
+//
+// Safe from any goroutine, including on a modifiable Game while its main loop
+// applies moves:
+//
+//   - ID, Name, Manager, NumPlayers, Agents, Variant, Created, Modifiable and
+//     Frozen, which never change or are atomic.
+//   - Version, Finished, Winners and Modified. Each reads the one durable
+//     head, so a single call is never torn, but two calls may straddle a move.
+//   - ProposalFrontierVersion and AtProposalFrontier, which may transiently
+//     report "not at the frontier" and never the reverse.
+//   - State, Move and MoveRecords. State inflates a state private to the
+//     caller on every call.
+//   - StorageRecord. Its head fields come from one head; its frontier fields
+//     are read separately and fail closed (ProposalFrontierKnown false) if a
+//     move lands in between.
+//   - ProposeMove and ProposeMoveAtVersion.
+//
+// Not safe to share: the state CurrentState returns. The call is synchronized
+// and never serves a state older than the head it read, but on a given head
+// every caller gets the same cached state object, the main loop included, and
+// a state builds parts of itself on first use without synchronization: its
+// component index (ContainingStack), its computed properties, and Rand. Two
+// goroutines using one state can corrupt those; the component index is a map,
+// so that is a crash and not only a stale read. The same goes for everything
+// that hands back or works from that cached state: Moves, MoveByName, and
+// JSONForPlayer with a nil state. On a modifiable Game those belong to the main
+// loop, meaning the delegate, move and agent code it calls. Any other goroutine
+// that wants to look inside a state should inflate its own with
+// game.State(game.Version()), or take a fresh copy of the game with
+// manager.Game(id), and pass that state to MovesForState, MoveByNameForState or
+// JSONForPlayer.
+//
+// Refresh rewrites the head from storage and is for non-modifiable copies. It
+// is free of data races, but ProposeMove on such a copy refreshes it from a
+// background goroutine before the returned DelayedError resolves, and those
+// refreshes are not ordered against each other: with overlapping proposals on
+// one copy, Version can step backwards until the last one settles. Use one
+// copy per goroutine, and one proposal at a time on it.
 type Game struct {
 	manager *GameManager
 
-	finished bool
-
-	winners []PlayerIndex
-
 	agents []string
 
-	//The current version of State.
-	version int
+	// head is the durable head of the game: its version, whether it is
+	// finished, its winners and when it was last modified, published together
+	// as one immutable value. Only the game's writer replaces it (mainLoop for
+	// a modifiable game; setUp before the loop starts; Refresh for a
+	// non-modifiable copy), and only after the state of that version has been
+	// saved, so a version read from here always has a state in storage. Any
+	// goroutine may load it. See the concurrency contract on Game.
+	head atomic.Pointer[gameHead]
 
-	// publishedHeadVersion and proposalFrontierVersion are updated in an order
-	// that can transiently produce only false negatives. Server projection reads
-	// them atomically instead of racing with the main loop's legacy version field.
-	publishedHeadVersion    atomic.Int64
+	// head and proposalFrontierVersion are updated in an order that can
+	// transiently produce only false negatives for AtProposalFrontier.
 	proposalFrontierVersion atomic.Int64
 
 	numPlayers int
 
 	variant Variant
 
-	//Memozied answer to CurrentState. Invalidated whenever ApplyMove is
-	//called.
-	cachedCurrentState    ImmutableState
-	cachedHistoricalMoves []*MoveStorageRecord
+	// Memoized answer to CurrentState: a {version, state} pair, itself never
+	// replaced in place, that is only ever served while its version equals the
+	// head's. It is written by whichever goroutine calls CurrentState, on or
+	// off mainLoop, so it must be keyed by version: a reader that inflated the
+	// state of an older head and stores it late leaves an entry that is simply
+	// never used. The state inside is shared by every caller at that version
+	// and is not safe for concurrent use; see the concurrency notes on Game.
+	cachedCurrentState atomic.Pointer[versionedState]
+
+	// Memoized history: the move records of versions 1..len, in order. The
+	// slice a stored pointer refers to is never modified below its length, so
+	// a shorter or longer list is equally valid; a longer one replaces a
+	// shorter one, never the reverse. Read and filled by MoveRecords from any
+	// goroutine, extended by the game's writer after each commit.
+	cachedHistoricalMoves atomic.Pointer[[]*MoveStorageRecord]
 
 	//Modifiable controls whether moves can be made on this game.
 	modifiable bool
@@ -88,10 +156,11 @@ type Game struct {
 	freezeOnce sync.Once
 	//frozen is true after the game has been frozen (mainLoop exited, removed
 	//from cache). A frozen game must be reloaded from storage.
-	frozen bool
-	//lastActivity is updated each time a move is proposed or the game is
-	//accessed via ModifiableGame. Used for idle timeout and LRU eviction.
-	lastActivity time.Time
+	frozen atomic.Bool
+	//lastActivity is when a move was last proposed or the game was last
+	//accessed via ModifiableGame, in Unix nanoseconds: it is stamped from
+	//whichever goroutine does either. Used for LRU eviction.
+	lastActivity atomic.Int64
 
 	//if true, we will not wait to propose agent moves (mainly used for
 	//testing.)
@@ -104,8 +173,7 @@ type Game struct {
 	//AddConstraint/ClearConstraints. Set via ManagerInternals for testing.
 	allowMutableConstraints bool
 
-	created  time.Time
-	modified time.Time
+	created time.Time
 
 	//TODO: HistoricalState(index int) and HistoryLen() int
 
@@ -113,15 +181,14 @@ type Game struct {
 
 	// legalMemoMu guards every field below it: both the field-independent
 	// legality memo and the move-tape memo (design spec §5, legal_memo.go).
-	// Unlike cachedCurrentState/cachedHistoricalMoves above (which are only
-	// ever touched from Game.mainLoop's single goroutine), these memos are
-	// also written from move.Legal() evaluation reachable off mainLoop —
-	// e.g. server/api's generateFormsWithLegality calling move.Legal() from
-	// an HTTP-handler goroutine concurrently with mainLoop's own Legal()
-	// evaluation during fixups. Two goroutines read/writing the same Go map
-	// concurrently is a fatal runtime crash (not just a benign race), so
-	// these maps need real synchronization, unlike the pointer-assignment
-	// caches above. See legal_memo.go's lock-ordering note: this mutex must
+	// Like the caches above, these memos are written from whichever goroutine
+	// evaluates move.Legal(), on or off mainLoop — e.g. server/api's
+	// generateFormsWithLegality calling move.Legal() from an HTTP-handler
+	// goroutine concurrently with mainLoop's own Legal() evaluation during
+	// fixups. The caches above are single immutable values swapped through an
+	// atomic pointer; these are Go maps, where concurrent access is a fatal
+	// runtime crash, so they take a mutex instead.
+	// See legal_memo.go's lock-ordering note: this mutex must
 	// never be held while evaluating a predicate or calling a caller-
 	// supplied compute() closure (arbitrary user code) — only the map/field
 	// reads and writes themselves are done under the lock.
@@ -204,7 +271,15 @@ func (g *Game) Created() time.Time {
 
 // Modified returns the timstamp when the last move was applied to this game.
 func (g *Game) Modified() time.Time {
-	return g.modified
+	return g.loadHead().modified
+}
+
+// loadHead returns the game's current durable head. Safe from any goroutine.
+func (g *Game) loadHead() gameHead {
+	if head := g.head.Load(); head != nil {
+		return *head
+	}
+	return gameHead{}
 }
 
 // Variant returns a copy of the Variant passed to NewGame to create this
@@ -228,7 +303,7 @@ func (g *Game) Variant() Variant {
 // one player, but it could be multiple in the case of tie, or 0 in the
 // case of a draw. Will return nil if Finished() is not yet true.
 func (g *Game) Winners() []PlayerIndex {
-	return g.winners
+	return g.loadHead().winners
 }
 
 // Finished is whether the came has been completed. If it is over, the Winners
@@ -236,7 +311,7 @@ func (g *Game) Winners() []PlayerIndex {
 // returns true. Once a game is Finished it may never be un-finished, and no
 // more moves may ever be applied to it.
 func (g *Game) Finished() bool {
-	return g.finished
+	return g.loadHead().finished
 }
 
 // Manager is a reference to the GameManager that controls this game.
@@ -261,8 +336,17 @@ func (g *Game) NumPlayers() int {
 // state.SanitizeForPlayer().
 func (g *Game) JSONForPlayer(player PlayerIndex, state ImmutableState) (interface{}, error) {
 
+	// One head for every field below, so the blob cannot pair one version's
+	// number with another's winners. A nil state means the cached current
+	// state, which is shared: see the concurrency notes on Game.
+	head := g.loadHead()
+
 	if state == nil {
-		state = g.CurrentState()
+		state = g.stateAtHead(head.version)
+	}
+
+	if state == nil {
+		return nil, errors.New("Couldn't load state")
 	}
 
 	state, err := state.SanitizedForPlayer(player)
@@ -275,8 +359,8 @@ func (g *Game) JSONForPlayer(player PlayerIndex, state ImmutableState) (interfac
 
 	return map[string]interface{}{
 		"Name":               g.Name(),
-		"Finished":           g.Finished(),
-		"Winners":            g.Winners(),
+		"Finished":           head.finished,
+		"Winners":            head.winners,
 		"CurrentState":       stateJSONForViewer(state),
 		"CurrentPlayerIndex": g.manager.delegate.CurrentPlayerIndex(state),
 		"Diagram":            state.Diagram(),
@@ -284,7 +368,7 @@ func (g *Game) JSONForPlayer(player PlayerIndex, state ImmutableState) (interfac
 		"NumPlayers":         g.NumPlayers(),
 		"Agents":             g.Agents(),
 		"Variant":            g.Variant(),
-		"Version":            g.Version(),
+		"Version":            head.version,
 		"ActiveTimers":       g.manager.timers.ActiveTimersForGame(g.ID()),
 	}, nil
 }
@@ -301,18 +385,28 @@ func (g *Game) MarshalJSON() ([]byte, error) {
 }
 
 // StorageRecord returns a GameStorageRecord representing the aspects of this
-// game that should be serialized to storage.
+// game that should be serialized to storage. Version, Winners, Finished and
+// Modified come from one head; the proposal frontier is read separately, and
+// is reported unknown if it does not match that head.
 func (g *Game) StorageRecord() *GameStorageRecord {
+	return g.storageRecordForHead(g.loadHead())
+}
+
+// storageRecordForHead is StorageRecord for a head that may not be published
+// yet: applyMove saves the candidate head before any reader can see it.
+func (g *Game) storageRecordForHead(head gameHead) *GameStorageRecord {
+
+	frontier := g.ProposalFrontierVersion()
 
 	return &GameStorageRecord{
 		Name:                    g.Manager().Delegate().Name(),
-		Version:                 g.Version(),
-		ProposalFrontierVersion: g.ProposalFrontierVersion(),
-		ProposalFrontierKnown:   g.AtProposalFrontier(),
-		Winners:                 g.Winners(),
-		Finished:                g.Finished(),
+		Version:                 head.version,
+		ProposalFrontierVersion: frontier,
+		ProposalFrontierKnown:   frontier == head.version,
+		Winners:                 head.winners,
+		Finished:                head.finished,
 		Created:                 g.Created(),
-		Modified:                g.Modified(),
+		Modified:                head.modified,
 		ID:                      g.ID(),
 		SecretSalt:              g.secretSalt,
 		NumPlayers:              g.NumPlayers(),
@@ -341,7 +435,7 @@ func (g *Game) Agents() []string {
 // Version returns the version number of the highest State that is stored for
 // this game. This number will increase by one every time a move is applied.
 func (g *Game) Version() int {
-	return g.version
+	return g.loadHead().version
 }
 
 // ProposalFrontierVersion returns the last state version at which the game had
@@ -360,17 +454,13 @@ func (g *Game) AtProposalFrontier() bool {
 }
 
 func (g *Game) proposalFrontierSnapshot() (int, bool) {
-	head := int(g.publishedHeadVersion.Load())
+	head := g.Version()
 	frontier := g.ProposalFrontierVersion()
-	return frontier, head >= 0 && head == frontier
-}
-
-func (g *Game) publishHeadVersion(version int) {
-	g.publishedHeadVersion.Store(int64(version))
+	return frontier, head == frontier
 }
 
 func (g *Game) invalidateProposalFrontier(persist bool) error {
-	head := int(g.publishedHeadVersion.Load())
+	head := g.Version()
 	g.proposalFrontierVersion.Store(-1)
 	if !persist {
 		return nil
@@ -382,7 +472,7 @@ func (g *Game) invalidateProposalFrontier(persist bool) error {
 }
 
 func (g *Game) markProposalFrontier() error {
-	head := int(g.publishedHeadVersion.Load())
+	head := g.Version()
 	if storage, ok := g.manager.Storage().(ProposalFrontierStorage); ok && SupportsProposalFrontierStorage(g.manager.Storage()) {
 		if err := storage.SaveProposalFrontier(g.ID(), head, head); err != nil {
 			g.proposalFrontierVersion.Store(-1)
@@ -394,12 +484,40 @@ func (g *Game) markProposalFrontier() error {
 }
 
 // CurrentState returns the state object for the current state. Equivalent,
-// semantically, to game.State(game.Version())
+// semantically, to game.State(game.Version()), except that the state is
+// cached: every caller at one version gets the same object, so on a modifiable
+// game only the main loop may use what this returns. The call itself is safe
+// from any goroutine and returns the state of a head that was current at some
+// point during it. See the concurrency notes on Game.
 func (g *Game) CurrentState() ImmutableState {
-	if g.cachedCurrentState == nil {
-		g.cachedCurrentState = g.State(g.Version())
+	return g.stateAtHead(g.Version())
+}
+
+// stateAtHead is State(version) through the current-state cache. version must
+// be one that was read from the head.
+func (g *Game) stateAtHead(version int) ImmutableState {
+	if cached := g.cachedCurrentState.Load(); cached != nil && cached.version == version {
+		return cached.state
 	}
-	return g.cachedCurrentState
+	state := g.State(version)
+	if state == nil {
+		return nil
+	}
+	// The head may have moved on while the state was being inflated, and a
+	// faster caller may already have cached a newer one. Never replace a newer
+	// entry with this one; an entry older than the head is harmless because it
+	// is checked against the head before every use.
+	fresh := &versionedState{version: version, state: state}
+	for {
+		cached := g.cachedCurrentState.Load()
+		if cached != nil && cached.version >= version {
+			break
+		}
+		if g.cachedCurrentState.CompareAndSwap(cached, fresh) {
+			break
+		}
+	}
+	return state
 }
 
 // State returns the state of the game at the given version. Because states can
@@ -428,6 +546,39 @@ func (g *Game) State(version int) ImmutableState {
 
 	return result
 
+}
+
+// offerHistoricalMoves caches moves, which must be the records of versions
+// 1..len(moves), unless the cache already holds at least as many. Lists only
+// ever lose to longer ones, so a caller that fetched an older, shorter history
+// and stores it late cannot shorten the cache.
+func (g *Game) offerHistoricalMoves(moves []*MoveStorageRecord) {
+	for {
+		cached := g.cachedHistoricalMoves.Load()
+		if cached != nil && len(*cached) >= len(moves) {
+			return
+		}
+		if g.cachedHistoricalMoves.CompareAndSwap(cached, &moves) {
+			return
+		}
+	}
+}
+
+// appendHistoricalMove extends the move cache with the record of a version
+// that was just committed, if the cache is exactly one short of it. Only the
+// game's writer may call it: it appends in place, into capacity no reader's
+// slice reaches.
+func (g *Game) appendHistoricalMove(record *MoveStorageRecord) {
+	var moves []*MoveStorageRecord
+	if cached := g.cachedHistoricalMoves.Load(); cached != nil {
+		moves = *cached
+	}
+	if len(moves) != record.Version-1 {
+		//Empty at a later version: nobody has asked yet, and whoever does
+		//will fetch. Otherwise a reader already cached this move from storage.
+		return
+	}
+	g.offerHistoricalMoves(append(moves, record))
 }
 
 // Move returns the Move that was applied to get the Game to the given version;
@@ -464,39 +615,46 @@ func (g *Game) Move(version int) (Move, error) {
 // wrapper around game.Manager().Storage().Moves(), cached for performance.
 func (g *Game) MoveRecords(upToVersion int) []*MoveStorageRecord {
 
-	if upToVersion < 1 {
-		upToVersion = g.Version()
+	version := g.Version()
+
+	//A version past the last move (the state under construction is one more
+	//than the game's) has no more records than the game does.
+	if upToVersion < 1 || upToVersion > version {
+		upToVersion = version
 	}
 
 	if upToVersion == 0 {
 		return nil
 	}
 
-	//g.cachedHistoricalMoves is of ALL moves. If it doesn't exist, fetch it.
-	if g.cachedHistoricalMoves == nil {
+	var moves []*MoveStorageRecord
+	if cached := g.cachedHistoricalMoves.Load(); cached != nil {
+		moves = *cached
+	}
 
-		//Our cache is of ALL moves.
-		moves, err := g.manager.Storage().Moves(g.ID(), 0, g.Version())
+	//The cache is the moves of versions 1..len, so it answers any request up
+	//to its own length. If it is missing or short, fetch ALL the moves.
+	if len(moves) < upToVersion {
+		fetched, err := g.manager.Storage().Moves(g.ID(), 0, version)
 
 		if err != nil {
 			g.Manager().Logger().Errorln("Fetching moves failed: " + err.Error())
 			return nil
 		}
 
-		g.cachedHistoricalMoves = moves
+		moves = fetched
+		g.offerHistoricalMoves(moves)
+
+		if upToVersion > len(moves) {
+			upToVersion = len(moves)
+		}
 	}
 
-	//A version past the last move (the state under construction is one more
-	//than the game's) has no more records than the game does. Clamp rather
-	//than slice into the cache's spare capacity, or past it.
-	if upToVersion > len(g.cachedHistoricalMoves) {
-		upToVersion = len(g.cachedHistoricalMoves)
-	}
-
-	//g.cacheHistoricalMoves is 1-indexed, since there are no moves for
-	//version 1. Because go slice indexing is up to but not including upper
-	//bound, we can leave it as is to get the desired behavior.
-	return g.cachedHistoricalMoves[:upToVersion]
+	//The cache is 0-indexed and versions start at 1 (there is no move for
+	//version 0), so the first upToVersion entries are the ones wanted. Cap the
+	//result too: the caller must not be able to append into the cache's spare
+	//capacity, which the main loop appends into.
+	return moves[:upToVersion:upToVersion]
 
 }
 
@@ -651,8 +809,8 @@ func (g *Game) setUp(numPlayers int, variantValues map[string]string, agentNames
 	}
 
 	g.created = time.Now()
-	g.modified = time.Now()
-	g.lastActivity = time.Now()
+	g.head.Store(&gameHead{modified: g.created})
+	g.touch()
 
 	if g.Modifiable() {
 
@@ -845,7 +1003,12 @@ func (g *Game) Modifiable() bool {
 // will be transparently reloaded from storage on the next access via
 // ModifiableGame.
 func (g *Game) Frozen() bool {
-	return g.frozen
+	return g.frozen.Load()
+}
+
+// touch records that the game was just used.
+func (g *Game) touch() {
+	g.lastActivity.Store(time.Now().UnixNano())
 }
 
 // markFrozen safely marks the game as frozen and closes its done channel.
@@ -853,7 +1016,7 @@ func (g *Game) Frozen() bool {
 // channel will only be closed once.
 func (g *Game) markFrozen() {
 	g.freezeOnce.Do(func() {
-		g.frozen = true
+		g.frozen.Store(true)
 		close(g.done)
 	})
 }
@@ -944,13 +1107,11 @@ func (g *Game) Refresh() {
 
 	freshGame := g.manager.Game(g.ID())
 
-	g.cachedCurrentState = nil
-	g.cachedHistoricalMoves = nil
-	g.version = freshGame.Version()
-	g.publishHeadVersion(freshGame.Version())
+	g.cachedCurrentState.Store(nil)
+	g.cachedHistoricalMoves.Store(nil)
+	g.proposalFrontierVersion.Store(-1)
+	g.head.Store(freshGame.head.Load())
 	g.proposalFrontierVersion.Store(int64(freshGame.ProposalFrontierVersion()))
-	g.finished = freshGame.Finished()
-	g.winners = freshGame.Winners()
 
 }
 
@@ -1002,12 +1163,12 @@ func (g *Game) proposeMove(move Move, proposer PlayerIndex, expectedVersion *int
 		return errChan
 	}
 
-	if g.frozen {
+	if g.Frozen() {
 		errChan <- errors.New("game has been frozen")
 		return errChan
 	}
 
-	g.lastActivity = time.Now()
+	g.touch()
 
 	select {
 	case g.proposedMoves <- workItem:
@@ -1102,13 +1263,14 @@ func (g *Game) applyMove(move Move, proposer PlayerIndex, isFixUp bool, recurseC
 		return ErrTooManyFixUps
 	}
 
-	versionToSet := g.version + 1
+	previousHead := g.loadHead()
+	versionToSet := previousHead.version + 1
 
 	if !g.initalized {
 		return baseErr.WithError("The game has not been initalized.")
 	}
 
-	if g.finished {
+	if previousHead.finished {
 		return errors.NewFriendly("Game was already finished")
 	}
 
@@ -1206,45 +1368,40 @@ func (g *Game) applyMove(move Move, proposer PlayerIndex, isFixUp bool, recurseC
 	// settled frontier advertised while a queued proposal is merely being
 	// checked, and invalidate it only once the candidate is ready to commit.
 	// SaveGameAndCurrentState records the unknown marker atomically with the new
-	// head; if that save rejects, restore the unchanged in-memory head exactly.
-	previousVersion := g.version
+	// head. The new head is published to readers only after that save: a
+	// version another goroutine can see always has its state in storage, and a
+	// rejected save leaves the published head untouched.
 	previousFrontier := g.ProposalFrontierVersion()
-	previousFinished := g.finished
-	previousWinners := append([]PlayerIndex(nil), g.winners...)
-	previousModified := g.modified
 	_ = g.invalidateProposalFrontier(false)
-	if finished {
-		g.finished = true
-		g.winners = winners
-		//TODO: persist to database here.
+
+	newHead := &gameHead{
+		version:  versionToSet,
+		finished: previousHead.finished,
+		winners:  previousHead.winners,
+		//use the precise time we set for the move.
+		modified: move.Info().Timestamp(),
 	}
-	g.version = versionToSet
-	g.publishHeadVersion(versionToSet)
+	if finished {
+		newHead.finished = true
+		newHead.winners = winners
+	}
 
 	//Note that we want the phase that we were in BEFORE this move was applied.
 	moveStorageRecord := StorageRecordForMove(move, currentPhase, proposer)
 
-	//use the precise time we'll set for the move.
-	g.modified = move.Info().Timestamp()
-
-	//TODO: test that if we fail to save state to storage everything's fine.
-	if err := g.manager.Storage().SaveGameAndCurrentState(g.StorageRecord(), newState.StorageRecord(), moveStorageRecord); err != nil {
-		g.version = previousVersion
-		g.publishHeadVersion(previousVersion)
+	if err := g.manager.Storage().SaveGameAndCurrentState(g.storageRecordForHead(*newHead), newState.StorageRecord(), moveStorageRecord); err != nil {
 		g.proposalFrontierVersion.Store(int64(previousFrontier))
-		g.finished = previousFinished
-		g.winners = previousWinners
-		g.modified = previousModified
 		return baseErr.WithError("Storage returned an error:" + err.Error())
 	}
 
-	//Ok, the state stuck and is now canonical--trigger the actions it was
-	//supposed to do.
-	//Expire the currentState cache only after the durable head advances.
-	g.cachedCurrentState = nil
+	//Ok, the state stuck and is now canonical--publish it and trigger the
+	//actions it was supposed to do. Publishing the head is also what expires
+	//the currentState cache, whose entry is for the previous version.
+	g.head.Store(newHead)
 	newState.committed()
+	g.appendHistoricalMove(moveStorageRecord)
 
-	if g.finished {
+	if newHead.finished {
 
 		if !isFixUp {
 			g.markProposalFrontierAfterCommit()
@@ -1252,12 +1409,6 @@ func (g *Game) applyMove(move Move, proposer PlayerIndex, isFixUp bool, recurseC
 		}
 
 		return nil
-	}
-
-	//if the cache is not nil OR it's the first move, we can just append the
-	//move storage record to the cache.
-	if g.cachedHistoricalMoves != nil || versionToSet == 1 {
-		g.cachedHistoricalMoves = append(g.cachedHistoricalMoves, moveStorageRecord)
 	}
 
 	move = g.manager.Delegate().ProposeFixUpMove(newState)
