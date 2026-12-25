@@ -848,7 +848,7 @@ func (g *GameManager) newGame(id, secretSalt string) *Game {
 	}
 	// Zero is a real state version. Keep a new game explicitly uncertified
 	// until setup and all setup fix-ups complete.
-	result.publishedHeadVersion.Store(0)
+	result.head.Store(&gameHead{})
 	result.proposalFrontierVersion.Store(-1)
 	return result
 }
@@ -862,11 +862,8 @@ func (g *GameManager) gameFromStorageRecord(record *GameStorageRecord) *Game {
 
 	result := &Game{
 		manager:    g,
-		version:    record.Version,
 		id:         record.ID,
 		secretSalt: record.SecretSalt,
-		finished:   record.Finished,
-		winners:    record.Winners,
 		numPlayers: record.NumPlayers,
 		created:    record.Created,
 		agents:     record.Agents,
@@ -877,7 +874,12 @@ func (g *GameManager) gameFromStorageRecord(record *GameStorageRecord) *Game {
 	// Only a marker persisted after the terminal fix-up check can certify a
 	// reloaded boundary. Legacy records and intermediate durable heads fail
 	// closed; loading a game never executes arbitrary delegate legality code.
-	result.publishHeadVersion(record.Version)
+	result.head.Store(&gameHead{
+		version:  record.Version,
+		finished: record.Finished,
+		winners:  record.Winners,
+		modified: record.Modified,
+	})
 	result.proposalFrontierVersion.Store(-1)
 	if record.ProposalFrontierKnown && record.ProposalFrontierVersion == record.Version {
 		result.proposalFrontierVersion.Store(int64(record.ProposalFrontierVersion))
@@ -967,7 +969,7 @@ func (g *GameManager) evictLeastRecentGame() {
 func (g *GameManager) evictLeastRecentGameLocked() *Game {
 	var oldest *Game
 	for _, game := range g.modifiableGames {
-		if oldest == nil || game.lastActivity.Before(oldest.lastActivity) {
+		if oldest == nil || game.lastActivity.Load() < oldest.lastActivity.Load() {
 			oldest = game
 		}
 	}
@@ -1002,7 +1004,7 @@ func (g *GameManager) ModifiableGame(id string) *Game {
 	g.modifiableGamesLock.Lock()
 	game := g.modifiableGames[id]
 	if game != nil && !game.Frozen() {
-		game.lastActivity = time.Now()
+		game.touch()
 		g.modifiableGamesLock.Unlock()
 		return game
 	}
@@ -1047,7 +1049,7 @@ func (g *GameManager) ModifiableGame(id string) *Game {
 
 	//Only SetUp() and us are allowed to kick off a game's mainLoop.
 	game.modifiable = true
-	game.lastActivity = time.Now()
+	game.touch()
 	//TODO: set the size of chan based on something more reasonable.
 	//Note: this is also set similarly in NewGame
 	game.proposedMoves = make(chan *proposedMoveItem, 20)

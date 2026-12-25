@@ -67,8 +67,45 @@ jobs:
       # only when a human remembered to. The whole suite is 18 seconds; the
       # narrow list was not buying anything, and it was silently excluding the
       # boot-error and legality tests this branch added.
+      - name: Vet everything
+        run: go vet ./...
+      # TestTutorialStubBuilds runs `go generate` inside a generated package,
+      # which needs boardgame-util on PATH, and skips without it. It skipped on
+      # every CI run until this step existed.
+      - name: Install boardgame-util for the stub build tripwire
+        run: |
+          go install ./boardgame-util
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: Test everything
         run: go test ./...
+      # A skip is green, so say out loud that the tripwire ran.
+      - name: Require the tutorial stub tripwire to have run
+        run: |
+          go test -count=1 -v -run '^TestTutorialStubBuilds$' ./boardgame-util/lib/stub | tee tripwire.log
+          grep -q -- '--- PASS: TestTutorialStubBuilds' tripwire.log
+
+  # The whole suite again under the race detector. A separate job because it
+  # is several times slower than the plain run and should not hold it up. No
+  # package is excluded: a race anywhere is a failure.
+  go-race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.x'
+          cache-dependency-path: go.sum
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+          cache: npm
+          cache-dependency-path: server/static/package-lock.json
+      - name: Install pinned client dependencies used by static-build tests
+        working-directory: server/static
+        run: npm ci
+      - name: Test everything under the race detector
+        run: go test -race ./...
 
   strict-client:
     runs-on: ubuntu-latest

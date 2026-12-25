@@ -5,7 +5,6 @@ require (
 	github.com/MarcGrol/golangAnnotations v0.0.0-20171102060731-25a97767855a
 	github.com/abcum/lcp v0.0.0-20171108004124-1033203c0ae0
 	github.com/bobziuchkovski/writ v0.8.9
-	github.com/boltdb/bolt v1.3.1
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc
 	github.com/dustin/go-humanize v0.0.0-20180421182945-02af3965c54e
 	github.com/gin-gonic/gin v1.10.1
@@ -20,6 +19,7 @@ require (
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/workfit/tester v0.0.0-20190607030106-6b51fb84166e
 	github.com/yudai/gojsondiff v0.0.0-20170107030110-7b1b7adf999d
+	go.etcd.io/bbolt v1.5.1
 	golang.org/x/text v0.44.0
 	golang.org/x/tools v0.52.0
 )

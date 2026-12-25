@@ -1076,11 +1076,25 @@ func TestAgent(t *testing.T) {
 	//After we make that move, the next two players will make moves and it
 	//will advance back to main player.
 
-	<-time.After(time.Millisecond * 50)
+	//The agents' moves are proposed from the game's own loop after ours has
+	//resolved, so there is nothing to wait on; watch storage for them through
+	//fresh copies of the game instead.
+	var settled *Game
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		settled = manager.Game(game.ID())
+		if settled != nil && settled.Version() >= 6 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("agents did not bring the game to version 6; storage is at %v", settled)
+		}
+		time.Sleep(time.Millisecond)
+	}
 
-	assert.For(t).ThatActual(game.Version()).Equals(6)
+	assert.For(t).ThatActual(settled.Version()).Equals(6)
 
-	gameState, _ := concreteStates(game.CurrentState())
+	gameState, _ := concreteStates(settled.CurrentState())
 
 	assert.For(t).ThatActual(gameState.CurrentPlayer).Equals(PlayerIndex(0))
 
@@ -1312,7 +1326,7 @@ func TestGameCacheEviction(t *testing.T) {
 		games[i] = game
 
 		// Space out lastActivity so the first game is the oldest
-		games[i].lastActivity = time.Now().Add(time.Duration(i) * time.Millisecond)
+		games[i].lastActivity.Store(time.Now().Add(time.Duration(i) * time.Millisecond).UnixNano())
 	}
 
 	// The cache should have at most maxResidentGames entries

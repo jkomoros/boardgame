@@ -290,7 +290,7 @@ func TestStoredMoveRevisionGuard(t *testing.T) {
 			if err != nil || record == nil {
 				t.Fatalf("no stored move to test with: %v", err)
 			}
-			game.cachedHistoricalMoves = nil
+			game.cachedHistoricalMoves.Store(nil)
 
 			move, err := game.Move(version)
 			records := game.MoveRecords(version)

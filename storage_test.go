@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -11,6 +12,14 @@ import (
 //own package tests can run. The shim is basically storage/memory/StorageManager.
 
 type testStorageManager struct {
+	// mu guards the maps and the records in them: games are read from other
+	// goroutines while a game's main loop saves.
+	mu sync.RWMutex
+	// afterStateRead, if set, is called at the end of every successful State
+	// read, outside mu, on the reading goroutine. Tests use it to hold a reader
+	// between loading a state and whatever it does with it.
+	afterStateRead func(gameID string, version int)
+
 	states map[string]map[int]StateStorageRecord
 	moves  map[string]map[int]*MoveStorageRecord
 	games  map[string]*GameStorageRecord
@@ -27,6 +36,8 @@ func newTestStorageManager() *testStorageManager {
 }
 
 func (t *testStorageManager) String() string {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
 	var results []string
 
 	results = append(results, "States")
@@ -48,6 +59,26 @@ func (t *testStorageManager) String() string {
 }
 
 func (t *testStorageManager) State(gameID string, version int) (StateStorageRecord, error) {
+	record, err := t.state(gameID, version)
+	if err != nil {
+		return nil, err
+	}
+	t.mu.RLock()
+	hook := t.afterStateRead
+	t.mu.RUnlock()
+	if hook != nil {
+		hook(gameID, version)
+	}
+	return record, nil
+}
+
+func (t *testStorageManager) state(gameID string, version int) (StateStorageRecord, error) {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	return t.stateLocked(gameID, version)
+}
+
+func (t *testStorageManager) stateLocked(gameID string, version int) (StateStorageRecord, error) {
 	if gameID == "" {
 		return nil, errors.New("No game provided")
 	}
@@ -72,10 +103,14 @@ func (t *testStorageManager) State(gameID string, version int) (StateStorageReco
 }
 
 func (t *testStorageManager) Moves(gameID string, fromVersion, toVersion int) ([]*MoveStorageRecord, error) {
-	result := make([]*MoveStorageRecord, toVersion-fromVersion+1)
+	//fromVersion is exclusive, unless it is toVersion.
+	if fromVersion == toVersion {
+		fromVersion--
+	}
+	result := make([]*MoveStorageRecord, toVersion-fromVersion)
 
 	index := 0
-	for i := fromVersion; i <= toVersion; i++ {
+	for i := fromVersion + 1; i <= toVersion; i++ {
 		move, err := t.Move(gameID, i)
 		if err != nil {
 			return nil, err
@@ -87,6 +122,9 @@ func (t *testStorageManager) Moves(gameID string, fromVersion, toVersion int) ([
 }
 
 func (t *testStorageManager) Move(gameID string, version int) (*MoveStorageRecord, error) {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+
 	if gameID == "" {
 		return nil, errors.New("No game provided")
 	}
@@ -111,13 +149,20 @@ func (t *testStorageManager) Move(gameID string, version int) (*MoveStorageRecor
 }
 
 func (t *testStorageManager) Game(id string) (*GameStorageRecord, error) {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+
 	record := t.games[id]
 
 	if record == nil {
 		return nil, errors.New("That game does not exist")
 	}
 
-	return record, nil
+	//Callers keep what they are given, and SaveProposalFrontier updates the
+	//stored record, so hand out a copy.
+	result := *record
+
+	return &result, nil
 
 }
 
@@ -125,6 +170,9 @@ func (t *testStorageManager) SaveGameAndCurrentState(game *GameStorageRecord, st
 	if game == nil {
 		return errors.New("No game provided")
 	}
+
+	t.mu.Lock()
+	defer t.mu.Unlock()
 
 	//TODO: validate that state.Version is reasonable.
 
@@ -154,12 +202,15 @@ func (t *testStorageManager) SaveGameAndCurrentState(game *GameStorageRecord, st
 	versionMap[version] = state
 	moveMap[version] = move
 
-	t.games[game.ID] = game
+	stored := *game
+	t.games[game.ID] = &stored
 
 	return nil
 }
 
 func (t *testStorageManager) SaveProposalFrontier(gameID string, stateVersion, frontierVersion int) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	game := t.games[gameID]
 	if game == nil || game.Version != stateVersion {
 		return errors.New("proposal frontier used a stale or missing game version")
@@ -170,12 +221,14 @@ func (t *testStorageManager) SaveProposalFrontier(gameID string, stateVersion, f
 }
 
 func (t *testStorageManager) TimerWakeups(gameName string) ([]TimerWakeup, error) {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
 	var result []TimerWakeup
 	for _, game := range t.games {
 		if game == nil || game.Name != gameName || game.Finished {
 			continue
 		}
-		state, err := t.State(game.ID, game.Version)
+		state, err := t.stateLocked(game.ID, game.Version)
 		if err != nil {
 			return nil, err
 		}

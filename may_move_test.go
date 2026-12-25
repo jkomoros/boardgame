@@ -155,7 +155,7 @@ func TestMoveCountTo(t *testing.T) {
 		if !ok {
 			t.Fatalf("delegate type = %T, want *testGameDelegate", game.Manager().Delegate())
 		}
-		constructionsBefore := delegate.gameStateConstructions
+		constructionsBefore := delegate.gameStateConstructions.Load()
 		proposed := gs.DrawDeck.First()
 		calls := 0
 		if err := ps[0].Hand.AddConstraint(func(dest ImmutableStack, components []ImmutableComponentInstance, st ImmutableState) error {
@@ -180,8 +180,8 @@ func TestMoveCountTo(t *testing.T) {
 		if calls != 2 {
 			t.Fatalf("constraint calls = %d, want one per public call", calls)
 		}
-		if delegate.gameStateConstructions != constructionsBefore {
-			t.Fatalf("game-state constructions = %d, want unchanged %d", delegate.gameStateConstructions, constructionsBefore)
+		if delegate.gameStateConstructions.Load() != constructionsBefore {
+			t.Fatalf("game-state constructions = %d, want unchanged %d", delegate.gameStateConstructions.Load(), constructionsBefore)
 		}
 	})
 

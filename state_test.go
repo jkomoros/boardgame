@@ -638,7 +638,9 @@ func TestSecretMoveCount(t *testing.T) {
 	}
 
 	//We're going to do a faked save to verify that these things round trip
-	game.version++
+	fakedHead := game.loadHead()
+	fakedHead.version++
+	game.head.Store(&fakedHead)
 
 	blob, err := json.MarshalIndent(s, "", "\t")
 

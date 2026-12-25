@@ -1,0 +1,1024 @@
+{
+	"Game": {
+		"Name": "tictactoe",
+		"ID": "FB71F35E390DC86C",
+		"SecretSalt": "8ECF0BC78875BDA7",
+		"Version": 8,
+		"ProposalFrontierVersion": 8,
+		"ProposalFrontierKnown": true,
+		"Winners": null,
+		"Finished": false,
+		"Created": "2026-12-25T08:00:46.905609-08:00",
+		"Modified": "2026-12-25T08:00:47.041469-08:00",
+		"NumPlayers": 2,
+		"Agents": [
+			"",
+			""
+		],
+		"Variant": null
+	},
+	"States": [
+		{
+			"Components": {},
+			"Game": {
+				"CurrentPlayer": 0,
+				"Slots": {
+					"Deck": "tokens",
+					"Indexes": [
+						-1,
+						-1,
+						-1,
+						-1,
+						-1,
+						-1,
+						-1,
+						-1,
+						-1
+					],
+					"IDs": [
+						"",
+						"",
+						"",
+						"",
+						"",
+						"",
+						"",
+						"",
+						""
+					],
+					"IDsLastSeen": {},
+					"ShuffleCount": 0,
+					"Size": 9
+				},
+				"Phase": "Before First Move"
+			},
+			"Players": [
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "X",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							0,
+							1,
+							2,
+							3,
+							4
+						],
+						"IDs": [
+							"756cabca887d9b7fac8135725d5c981ee1afc798",
+							"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1",
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4",
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab",
+							"efd56923d3601647a5295ac98148b2e4a6ecce91"
+						],
+						"IDsLastSeen": {
+							"756cabca887d9b7fac8135725d5c981ee1afc798": 0,
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4": 0,
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab": 0,
+							"efd56923d3601647a5295ac98148b2e4a6ecce91": 0,
+							"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 1
+				},
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "O",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							5,
+							6,
+							7,
+							8,
+							9
+						],
+						"IDs": [
+							"474f4085102dabbed0b72d9c29c40059a8ca442e",
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f",
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63",
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9",
+							"3f3ac9a615fc5506db99164f12840065a851d70b"
+						],
+						"IDsLastSeen": {
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9": 0,
+							"3f3ac9a615fc5506db99164f12840065a851d70b": 0,
+							"474f4085102dabbed0b72d9c29c40059a8ca442e": 0,
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63": 0,
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 1
+				}
+			],
+			"Timers": []
+		},
+		{
+			"Components": {},
+			"Game": {
+				"CurrentPlayer": 0,
+				"Slots": {
+					"Deck": "tokens",
+					"Indexes": [
+						-1,
+						-1,
+						-1,
+						-1,
+						0,
+						-1,
+						-1,
+						-1,
+						-1
+					],
+					"IDs": [
+						"",
+						"",
+						"",
+						"",
+						"756cabca887d9b7fac8135725d5c981ee1afc798",
+						"",
+						"",
+						"",
+						""
+					],
+					"IDsLastSeen": {
+						"756cabca887d9b7fac8135725d5c981ee1afc798": 1
+					},
+					"ShuffleCount": 0,
+					"Size": 9
+				},
+				"Phase": "After First Move"
+			},
+			"Players": [
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "X",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							1,
+							2,
+							3,
+							4
+						],
+						"IDs": [
+							"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1",
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4",
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab",
+							"efd56923d3601647a5295ac98148b2e4a6ecce91"
+						],
+						"IDsLastSeen": {
+							"756cabca887d9b7fac8135725d5c981ee1afc798": 0,
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4": 0,
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab": 0,
+							"efd56923d3601647a5295ac98148b2e4a6ecce91": 0,
+							"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 0
+				},
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "O",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							5,
+							6,
+							7,
+							8,
+							9
+						],
+						"IDs": [
+							"474f4085102dabbed0b72d9c29c40059a8ca442e",
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f",
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63",
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9",
+							"3f3ac9a615fc5506db99164f12840065a851d70b"
+						],
+						"IDsLastSeen": {
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9": 0,
+							"3f3ac9a615fc5506db99164f12840065a851d70b": 0,
+							"474f4085102dabbed0b72d9c29c40059a8ca442e": 0,
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63": 0,
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 1
+				}
+			],
+			"Timers": []
+		},
+		{
+			"Components": {},
+			"Game": {
+				"CurrentPlayer": 1,
+				"Slots": {
+					"Deck": "tokens",
+					"Indexes": [
+						-1,
+						-1,
+						-1,
+						-1,
+						0,
+						-1,
+						-1,
+						-1,
+						-1
+					],
+					"IDs": [
+						"",
+						"",
+						"",
+						"",
+						"756cabca887d9b7fac8135725d5c981ee1afc798",
+						"",
+						"",
+						"",
+						""
+					],
+					"IDsLastSeen": {
+						"756cabca887d9b7fac8135725d5c981ee1afc798": 1
+					},
+					"ShuffleCount": 0,
+					"Size": 9
+				},
+				"Phase": "After First Move"
+			},
+			"Players": [
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "X",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							1,
+							2,
+							3,
+							4
+						],
+						"IDs": [
+							"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1",
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4",
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab",
+							"efd56923d3601647a5295ac98148b2e4a6ecce91"
+						],
+						"IDsLastSeen": {
+							"756cabca887d9b7fac8135725d5c981ee1afc798": 0,
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4": 0,
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab": 0,
+							"efd56923d3601647a5295ac98148b2e4a6ecce91": 0,
+							"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 0
+				},
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "O",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							5,
+							6,
+							7,
+							8,
+							9
+						],
+						"IDs": [
+							"474f4085102dabbed0b72d9c29c40059a8ca442e",
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f",
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63",
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9",
+							"3f3ac9a615fc5506db99164f12840065a851d70b"
+						],
+						"IDsLastSeen": {
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9": 0,
+							"3f3ac9a615fc5506db99164f12840065a851d70b": 0,
+							"474f4085102dabbed0b72d9c29c40059a8ca442e": 0,
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63": 0,
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 1
+				}
+			],
+			"Timers": []
+		},
+		{
+			"Components": {},
+			"Game": {
+				"CurrentPlayer": 1,
+				"Slots": {
+					"Deck": "tokens",
+					"Indexes": [
+						5,
+						-1,
+						-1,
+						-1,
+						0,
+						-1,
+						-1,
+						-1,
+						-1
+					],
+					"IDs": [
+						"474f4085102dabbed0b72d9c29c40059a8ca442e",
+						"",
+						"",
+						"",
+						"756cabca887d9b7fac8135725d5c981ee1afc798",
+						"",
+						"",
+						"",
+						""
+					],
+					"IDsLastSeen": {
+						"474f4085102dabbed0b72d9c29c40059a8ca442e": 3,
+						"756cabca887d9b7fac8135725d5c981ee1afc798": 1
+					},
+					"ShuffleCount": 0,
+					"Size": 9
+				},
+				"Phase": "After First Move"
+			},
+			"Players": [
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "X",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							1,
+							2,
+							3,
+							4
+						],
+						"IDs": [
+							"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1",
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4",
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab",
+							"efd56923d3601647a5295ac98148b2e4a6ecce91"
+						],
+						"IDsLastSeen": {
+							"756cabca887d9b7fac8135725d5c981ee1afc798": 0,
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4": 0,
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab": 0,
+							"efd56923d3601647a5295ac98148b2e4a6ecce91": 0,
+							"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 0
+				},
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "O",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							6,
+							7,
+							8,
+							9
+						],
+						"IDs": [
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f",
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63",
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9",
+							"3f3ac9a615fc5506db99164f12840065a851d70b"
+						],
+						"IDsLastSeen": {
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9": 0,
+							"3f3ac9a615fc5506db99164f12840065a851d70b": 0,
+							"474f4085102dabbed0b72d9c29c40059a8ca442e": 0,
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63": 0,
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 0
+				}
+			],
+			"Timers": []
+		},
+		{
+			"Components": {},
+			"Game": {
+				"CurrentPlayer": 0,
+				"Slots": {
+					"Deck": "tokens",
+					"Indexes": [
+						5,
+						-1,
+						-1,
+						-1,
+						0,
+						-1,
+						-1,
+						-1,
+						-1
+					],
+					"IDs": [
+						"474f4085102dabbed0b72d9c29c40059a8ca442e",
+						"",
+						"",
+						"",
+						"756cabca887d9b7fac8135725d5c981ee1afc798",
+						"",
+						"",
+						"",
+						""
+					],
+					"IDsLastSeen": {
+						"474f4085102dabbed0b72d9c29c40059a8ca442e": 3,
+						"756cabca887d9b7fac8135725d5c981ee1afc798": 1
+					},
+					"ShuffleCount": 0,
+					"Size": 9
+				},
+				"Phase": "After First Move"
+			},
+			"Players": [
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "X",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							1,
+							2,
+							3,
+							4
+						],
+						"IDs": [
+							"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1",
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4",
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab",
+							"efd56923d3601647a5295ac98148b2e4a6ecce91"
+						],
+						"IDsLastSeen": {
+							"756cabca887d9b7fac8135725d5c981ee1afc798": 0,
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4": 0,
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab": 0,
+							"efd56923d3601647a5295ac98148b2e4a6ecce91": 0,
+							"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 1
+				},
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "O",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							6,
+							7,
+							8,
+							9
+						],
+						"IDs": [
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f",
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63",
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9",
+							"3f3ac9a615fc5506db99164f12840065a851d70b"
+						],
+						"IDsLastSeen": {
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9": 0,
+							"3f3ac9a615fc5506db99164f12840065a851d70b": 0,
+							"474f4085102dabbed0b72d9c29c40059a8ca442e": 0,
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63": 0,
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 0
+				}
+			],
+			"Timers": []
+		},
+		{
+			"Components": {},
+			"Game": {
+				"CurrentPlayer": 0,
+				"Slots": {
+					"Deck": "tokens",
+					"Indexes": [
+						5,
+						-1,
+						-1,
+						-1,
+						0,
+						-1,
+						-1,
+						-1,
+						1
+					],
+					"IDs": [
+						"474f4085102dabbed0b72d9c29c40059a8ca442e",
+						"",
+						"",
+						"",
+						"756cabca887d9b7fac8135725d5c981ee1afc798",
+						"",
+						"",
+						"",
+						"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1"
+					],
+					"IDsLastSeen": {
+						"474f4085102dabbed0b72d9c29c40059a8ca442e": 3,
+						"756cabca887d9b7fac8135725d5c981ee1afc798": 1,
+						"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1": 5
+					},
+					"ShuffleCount": 0,
+					"Size": 9
+				},
+				"Phase": "After First Move"
+			},
+			"Players": [
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "X",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							2,
+							3,
+							4
+						],
+						"IDs": [
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4",
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab",
+							"efd56923d3601647a5295ac98148b2e4a6ecce91"
+						],
+						"IDsLastSeen": {
+							"756cabca887d9b7fac8135725d5c981ee1afc798": 0,
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4": 0,
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab": 0,
+							"efd56923d3601647a5295ac98148b2e4a6ecce91": 0,
+							"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 0
+				},
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "O",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							6,
+							7,
+							8,
+							9
+						],
+						"IDs": [
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f",
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63",
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9",
+							"3f3ac9a615fc5506db99164f12840065a851d70b"
+						],
+						"IDsLastSeen": {
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9": 0,
+							"3f3ac9a615fc5506db99164f12840065a851d70b": 0,
+							"474f4085102dabbed0b72d9c29c40059a8ca442e": 0,
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63": 0,
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 0
+				}
+			],
+			"Timers": []
+		},
+		{
+			"Components": {},
+			"Game": {
+				"CurrentPlayer": 1,
+				"Slots": {
+					"Deck": "tokens",
+					"Indexes": [
+						5,
+						-1,
+						-1,
+						-1,
+						0,
+						-1,
+						-1,
+						-1,
+						1
+					],
+					"IDs": [
+						"474f4085102dabbed0b72d9c29c40059a8ca442e",
+						"",
+						"",
+						"",
+						"756cabca887d9b7fac8135725d5c981ee1afc798",
+						"",
+						"",
+						"",
+						"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1"
+					],
+					"IDsLastSeen": {
+						"474f4085102dabbed0b72d9c29c40059a8ca442e": 3,
+						"756cabca887d9b7fac8135725d5c981ee1afc798": 1,
+						"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1": 5
+					},
+					"ShuffleCount": 0,
+					"Size": 9
+				},
+				"Phase": "After First Move"
+			},
+			"Players": [
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "X",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							2,
+							3,
+							4
+						],
+						"IDs": [
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4",
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab",
+							"efd56923d3601647a5295ac98148b2e4a6ecce91"
+						],
+						"IDsLastSeen": {
+							"756cabca887d9b7fac8135725d5c981ee1afc798": 0,
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4": 0,
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab": 0,
+							"efd56923d3601647a5295ac98148b2e4a6ecce91": 0,
+							"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 0
+				},
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "O",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							6,
+							7,
+							8,
+							9
+						],
+						"IDs": [
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f",
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63",
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9",
+							"3f3ac9a615fc5506db99164f12840065a851d70b"
+						],
+						"IDsLastSeen": {
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9": 0,
+							"3f3ac9a615fc5506db99164f12840065a851d70b": 0,
+							"474f4085102dabbed0b72d9c29c40059a8ca442e": 0,
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63": 0,
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 1
+				}
+			],
+			"Timers": []
+		},
+		{
+			"Components": {},
+			"Game": {
+				"CurrentPlayer": 1,
+				"Slots": {
+					"Deck": "tokens",
+					"Indexes": [
+						5,
+						-1,
+						6,
+						-1,
+						0,
+						-1,
+						-1,
+						-1,
+						1
+					],
+					"IDs": [
+						"474f4085102dabbed0b72d9c29c40059a8ca442e",
+						"",
+						"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f",
+						"",
+						"756cabca887d9b7fac8135725d5c981ee1afc798",
+						"",
+						"",
+						"",
+						"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1"
+					],
+					"IDsLastSeen": {
+						"474f4085102dabbed0b72d9c29c40059a8ca442e": 3,
+						"756cabca887d9b7fac8135725d5c981ee1afc798": 1,
+						"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f": 7,
+						"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1": 5
+					},
+					"ShuffleCount": 0,
+					"Size": 9
+				},
+				"Phase": "After First Move"
+			},
+			"Players": [
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "X",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							2,
+							3,
+							4
+						],
+						"IDs": [
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4",
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab",
+							"efd56923d3601647a5295ac98148b2e4a6ecce91"
+						],
+						"IDsLastSeen": {
+							"756cabca887d9b7fac8135725d5c981ee1afc798": 0,
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4": 0,
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab": 0,
+							"efd56923d3601647a5295ac98148b2e4a6ecce91": 0,
+							"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 0
+				},
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "O",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							7,
+							8,
+							9
+						],
+						"IDs": [
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63",
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9",
+							"3f3ac9a615fc5506db99164f12840065a851d70b"
+						],
+						"IDsLastSeen": {
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9": 0,
+							"3f3ac9a615fc5506db99164f12840065a851d70b": 0,
+							"474f4085102dabbed0b72d9c29c40059a8ca442e": 0,
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63": 0,
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 0
+				}
+			],
+			"Timers": []
+		},
+		{
+			"Components": {},
+			"Game": {
+				"CurrentPlayer": 0,
+				"Slots": {
+					"Deck": "tokens",
+					"Indexes": [
+						5,
+						-1,
+						6,
+						-1,
+						0,
+						-1,
+						-1,
+						-1,
+						1
+					],
+					"IDs": [
+						"474f4085102dabbed0b72d9c29c40059a8ca442e",
+						"",
+						"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f",
+						"",
+						"756cabca887d9b7fac8135725d5c981ee1afc798",
+						"",
+						"",
+						"",
+						"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1"
+					],
+					"IDsLastSeen": {
+						"474f4085102dabbed0b72d9c29c40059a8ca442e": 3,
+						"756cabca887d9b7fac8135725d5c981ee1afc798": 1,
+						"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f": 7,
+						"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1": 5
+					},
+					"ShuffleCount": 0,
+					"Size": 9
+				},
+				"Phase": "After First Move"
+			},
+			"Players": [
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "X",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							2,
+							3,
+							4
+						],
+						"IDs": [
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4",
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab",
+							"efd56923d3601647a5295ac98148b2e4a6ecce91"
+						],
+						"IDsLastSeen": {
+							"756cabca887d9b7fac8135725d5c981ee1afc798": 0,
+							"92f9350ced88285ea48e78f4a4c3793b9d741ee4": 0,
+							"afda2517f54a5041f7e18c70e6af2fabe368f3ab": 0,
+							"efd56923d3601647a5295ac98148b2e4a6ecce91": 0,
+							"f614f5f1d84dc14bb41a20749ac8d8a91d24a9b1": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 1
+				},
+				{
+					"SeatFilled": false,
+					"SeatClosed": false,
+					"PlayerInactive": false,
+					"TokenValue": "O",
+					"UnusedTokens": {
+						"Deck": "tokens",
+						"Indexes": [
+							7,
+							8,
+							9
+						],
+						"IDs": [
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63",
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9",
+							"3f3ac9a615fc5506db99164f12840065a851d70b"
+						],
+						"IDsLastSeen": {
+							"33150ccb8bd8a89275f4894c3527cd304d3525b9": 0,
+							"3f3ac9a615fc5506db99164f12840065a851d70b": 0,
+							"474f4085102dabbed0b72d9c29c40059a8ca442e": 0,
+							"9abd50b438246e83eac531b79cfad0bd8e4a3e63": 0,
+							"f1c8beb813cd8e20d23a50d4a51f207d2b6e1d5f": 0
+						},
+						"ShuffleCount": 0
+					},
+					"TokensToPlaceThisTurn": 0
+				}
+			],
+			"Timers": []
+		}
+	],
+	"Moves": [
+		{
+			"Name": "Place Token",
+			"Version": 1,
+			"Initiator": 1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "2026-12-25T08:00:46.92502-08:00",
+			"Blob": {
+				"TargetPlayerIndex": 0,
+				"Slot": 4
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": 2,
+			"Initiator": 1,
+			"Phase": 1,
+			"Proposer": -2,
+			"Timestamp": "2026-12-25T08:00:46.935872-08:00",
+			"Blob": {}
+		},
+		{
+			"Name": "Place Token",
+			"Version": 3,
+			"Initiator": 3,
+			"Phase": 1,
+			"Proposer": -2,
+			"Timestamp": "2026-12-25T08:00:46.9605-08:00",
+			"Blob": {
+				"TargetPlayerIndex": 1,
+				"Slot": 0
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": 4,
+			"Initiator": 3,
+			"Phase": 1,
+			"Proposer": -2,
+			"Timestamp": "2026-12-25T08:00:46.975909-08:00",
+			"Blob": {}
+		},
+		{
+			"Name": "Place Token",
+			"Version": 5,
+			"Initiator": 5,
+			"Phase": 1,
+			"Proposer": -2,
+			"Timestamp": "2026-12-25T08:00:46.997564-08:00",
+			"Blob": {
+				"TargetPlayerIndex": 0,
+				"Slot": 8
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": 6,
+			"Initiator": 5,
+			"Phase": 1,
+			"Proposer": -2,
+			"Timestamp": "2026-12-25T08:00:47.008633-08:00",
+			"Blob": {}
+		},
+		{
+			"Name": "Place Token",
+			"Version": 7,
+			"Initiator": 7,
+			"Phase": 1,
+			"Proposer": -2,
+			"Timestamp": "2026-12-25T08:00:47.031146-08:00",
+			"Blob": {
+				"TargetPlayerIndex": 1,
+				"Slot": 2
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": 8,
+			"Initiator": 7,
+			"Phase": 1,
+			"Proposer": -2,
+			"Timestamp": "2026-12-25T08:00:47.041469-08:00",
+			"Blob": {}
+		}
+	],
+	"User": {
+		"ID": "legacy-user",
+		"Created": 0,
+		"LastSeen": 0,
+		"DisplayName": "",
+		"PhotoURL": "",
+		"Email": ""
+	},
+	"Cookie": "legacy-cookie",
+	"AgentState": "legacy agent state"
+}

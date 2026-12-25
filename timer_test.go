@@ -718,24 +718,27 @@ func TestTimerWakeupWithStaleGenerationIsRejected(t *testing.T) {
 
 // A wakeup for a finished game is rejected whatever its ref says.
 func TestTimerWakeupForFinishedGameIsRejected(t *testing.T) {
-	storage := newTestStorageManager()
-	manager, game := durableTimerTestGame(t, storage)
-	wakeups, err := storage.TimerWakeups(manager.Delegate().Name())
-	if err != nil || len(wakeups) != 1 {
-		t.Fatalf("storage reported %d wakeups, err %v; want 1", len(wakeups), err)
+	manager, game := durableTimerTestGame(t, newTestStorageManager())
+	record := manager.timers.popNext(true)
+	if record == nil || record.guard == nil {
+		t.Fatal("fixture did not pop its durable timer")
 	}
-	wakeup := wakeups[0]
-	wakeup.Ref.PropName = "TimerBeforeItWasRenamed"
-	manager.timers.CancelTimersForGame(game.ID())
-	if err := manager.timers.RestoreWakeups([]TimerWakeup{wakeup}); err != nil {
+	staleRef := *record.guard
+	staleRef.Ref.PropName = "TimerBeforeItWasRenamed"
+	record.guard = &staleRef
+
+	move := game.MoveByName("Test").(*testMove)
+	move.ScoreIncrement = 5
+	if err := <-game.ProposeMove(move, game.CurrentState().CurrentPlayerIndex()); err != nil {
 		t.Fatal(err)
 	}
-	game.finished = true
+	if !game.Finished() {
+		t.Fatal("fixture move did not finish the game")
+	}
 	version := game.Version()
 
-	fired, err := manager.timers.ForceNextTimerWithError()
-	if !fired || err == nil {
-		t.Fatalf("wakeup for a finished game was not rejected: fired %v, err %v", fired, err)
+	if err := manager.timers.fire(record); err == nil {
+		t.Fatal("wakeup for a finished game was not rejected")
 	}
 	if game.Version() != version {
 		t.Fatal("wakeup for a finished game advanced it")

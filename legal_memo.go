@@ -22,10 +22,9 @@ whatever is currently cached discards the entire prior cache first, so at
 most one version's worth of entries is ever resident. No separate purge
 timer is needed.
 
-Concurrency note: unlike Game's existing cachedCurrentState/
-cachedHistoricalMoves (game.go) — which are only ever touched from
-Game.mainLoop's single goroutine — these two memos are also written from
-move.Legal() evaluation reachable OFF mainLoop: server/api's
+Concurrency note: like Game's cachedCurrentState/cachedHistoricalMoves
+(game.go), these two memos are written from whichever goroutine evaluates
+move.Legal(), on or OFF mainLoop: server/api's
 generateFormsWithLegality calls move.Legal() from an HTTP-handler goroutine,
 concurrently with mainLoop's own Legal() evaluation during fixups. Two
 goroutines reading/writing the same Go map concurrently is a fatal runtime
