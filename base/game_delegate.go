@@ -802,7 +802,7 @@ func (g *GameDelegate) ConfigureDecks() map[string]*boardgame.Deck {
 
 // ConfigureStackConstraintConstructors returns constraints.DefaultConstructors(),
 // which provides all pre-built constraint constructors (MaxNumComponents,
-// Unique, Same, MaxDistinctValues) for use in struct tags. Override this only
+// Unique, Same, Only, MaxDistinctValues) for use in struct tags. Override this only
 // if you need to add custom constructors via constraints.ExtendDefaults(), or
 // return nil to disable struct-tag constraints entirely.
 func (g *GameDelegate) ConfigureStackConstraintConstructors() []*boardgame.StackConstraintConstructor {

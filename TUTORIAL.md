@@ -154,7 +154,7 @@ type gameState struct {
 }
 ```
 
-The `constraints` sub-package provides pre-built constraints: `MaxNumComponents`, `Unique`, `Same`, and `MaxDistinctValues`. See the `constraints` package documentation for details on property path syntax and available constraints.
+The `constraints` sub-package provides pre-built constraints: `MaxNumComponents`, `Unique`, `Same`, `Only`, and `MaxDistinctValues`. `Same` (`same(Type)`) lets the first component into an empty stack decide the value; `Only` (`only(Type,iron)`) names the value, so the stack refuses everything else even when empty. See the `constraints` package documentation for details on property path syntax and available constraints.
 
 > **Declare the deck in the tag, not only in the constructor.** A stack you
 > build by hand in `GameStateConstructor` — `traitCards.NewStack(0)` on an
