@@ -384,6 +384,36 @@ func validateTimerGuard(state *state, guard *timerGuard) error {
 	return nil
 }
 
+// activeTimerByIdentity finds the active timer in state with the guard's ID
+// and generation, wherever it lives. Unlike validateTimerGuard it does not
+// trust the guard's Ref, which is only used to choose between candidates in
+// the (never expected) case that more than one timer shares the identity.
+func activeTimerByIdentity(state *state, guard *timerGuard) (timerLocation, error) {
+	locations, err := timerLocations(state)
+	if err != nil {
+		return timerLocation{}, err
+	}
+	var matches []timerLocation
+	for _, location := range locations {
+		timer := location.timer
+		if !timer.Active() || timer.ID != guard.ID || timer.Generation != guard.Generation {
+			continue
+		}
+		if location.ref == guard.Ref {
+			return location, nil
+		}
+		matches = append(matches, location)
+	}
+	switch len(matches) {
+	case 0:
+		return timerLocation{}, errors.New("timer completion was stale or already handled")
+	case 1:
+		return matches[0], nil
+	default:
+		return timerLocation{}, errors.New("timer completion matched more than one timer")
+	}
+}
+
 func consumeTimer(state *state, guard *timerGuard) error {
 	if err := validateTimerGuard(state, guard); err != nil {
 		return err
@@ -778,18 +808,24 @@ func (t *timerManager) resolveRecord(record *timerRecord) (*Game, Move, bool, er
 	if !ok || state == nil {
 		return nil, nil, true, errors.New("timer game had no mutable current state")
 	}
-	if err := validateTimerGuard(state, record.guard); err != nil {
+	// A wakeup is matched to the loaded state's timer by ID and generation.
+	// The Ref it was scheduled with may have been read from a raw stored blob
+	// (TimerWakeupsFromStateStorage) and so may name the property as it was
+	// stored, not as the loaded state knows it. The loaded state's ref wins.
+	location, err := activeTimerByIdentity(state, record.guard)
+	if err != nil {
 		return nil, nil, false, err
 	}
-	persisted, err := timerAtRef(state, record.guard.Ref)
-	if err != nil || persisted.Move == nil {
+	if location.timer.Move == nil {
 		return nil, nil, false, errors.New("timer completion move was unavailable")
 	}
-	move, err := persisted.Move.inflateForState(game, state)
+	guard := &timerGuard{Ref: location.ref, ID: record.guard.ID, Generation: record.guard.Generation}
+	record.guard = guard
+	move, err := location.timer.Move.inflateForState(game, state)
 	if err != nil {
 		return nil, nil, true, err
 	}
-	move.Info().timerGuard = record.guard
+	move.Info().timerGuard = guard
 	return game, move, false, nil
 }
 
