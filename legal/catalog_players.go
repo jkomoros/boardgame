@@ -17,6 +17,7 @@ const (
 	// No bindings.
 	TemplateAllActivePlayers = "legal.all_active_players_failed"
 	// TemplateProposerTargetInvalid is the default Fail template key for
+	// ProposerIsPlayerFromMove when the move field names no player, and for
 	// ProposerIsCurrentPlayer when move.TargetPlayerIndex is a special
 	// negative PlayerIndex (ObserverPlayerIndex/AdminPlayerIndex/
 	// AnyPlayerIndex) rather than a concrete target player. Bindings:
@@ -32,7 +33,10 @@ const (
 	// moves/current_player.go:56/60 ("it's not your turn").
 	TemplateProposerNotYourTurn = "legal.proposer_not_your_turn"
 	// TemplateProposerNotMovePlayer is the default Fail template key for
-	// ProposerIsPlayerFromMove. No bindings.
+	// ProposerIsPlayerFromMove when the move's player is not the proposer.
+	// No bindings. (A move field naming no player at all fails with
+	// TemplateProposerTargetInvalid instead, whose "detail" binding is
+	// boardgame.LegalMovePlayerTargetCheck's text.)
 	TemplateProposerNotMovePlayer = "legal.proposer_not_move_player"
 )
 
@@ -79,10 +83,22 @@ func ProposerIsCurrentPlayer() Spec {
 }
 
 // ProposerIsPlayerFromMove passes when field is a concrete PlayerIndex move
-// property naming the proposer. AdminPlayerIndex bypasses this actor check;
-// ObserverPlayerIndex and AnyPlayerIndex are never valid proposing actors.
-// This is useful when a move acts for an explicitly selected player without
-// requiring that player to be the game's current player.
+// property naming the proposer: one of the game's players (in range, not a
+// special index; it is not advanced past inactive players) that is
+// Equivalent to the proposer. ObserverPlayerIndex and AnyPlayerIndex are
+// never valid proposing actors. This is useful when a move acts for an
+// explicitly selected player without requiring that player to be the game's
+// current player.
+//
+// The returned spec bypasses the check for AdminPlayerIndex (AdminPolicy
+// LegalAdminBypass). With the policy cleared to LegalAdminEvaluate, as
+// moves.AnyPlayer contributes it, an admin proposer is evaluated like any
+// other and passes exactly when field names one of the game's players: the
+// admin acts on that player's behalf, but never for nobody.
+//
+// A field naming no player fails with TemplateProposerTargetInvalid (its
+// "detail" binding says which way); a player who is not the proposer fails
+// with TemplateProposerNotMovePlayer. A Spec.Message override replaces both.
 func ProposerIsPlayerFromMove(field string) Spec {
 	return Spec{
 		Name:        "proposerIsPlayerFromMove",
@@ -313,8 +329,8 @@ const legalAnyName = "any"
 //
 // Per-player resolution mechanics (why this constructor never calls the
 // resolve callback it's handed): ctx.ResolvePath's "player.X" grammar
-// always resolves against state.ImmutableCurrentPlayer() (see
-// legal_path.go's pathPlayer case) — there is no way to ask it to resolve
+// always resolves against the move's player (see legal_path.go's
+// legalMovePlayerIndex) — the public API has no way to ask it to resolve
 // "player.X" against a DIFFERENT, explicitly-named player. The design
 // brief's own considered alternative (a playerOverride field on
 // LegalContext) was rejected as a new core field mid-plan. So instead of
@@ -519,9 +535,19 @@ func proposerIsPlayerFromMoveConstructor() *PredicateConstructor {
 				return nil, fmt.Errorf("legal: proposerIsPlayerFromMove requires 1 non-empty arg (move PlayerIndex field), got %v", spec.Args)
 			}
 			path := "move." + spec.Args[0]
-			template := spec.Message
-			if template == "" {
-				template = TemplateProposerNotMovePlayer
+			targetInvalidTemplate := spec.Message
+			if targetInvalidTemplate == "" {
+				targetInvalidTemplate = TemplateProposerTargetInvalid
+			}
+			notMovePlayerTemplate := spec.Message
+			if notMovePlayerTemplate == "" {
+				notMovePlayerTemplate = TemplateProposerNotMovePlayer
+			}
+			// A Message override collapses both keys onto one; it then
+			// guarantees only the bindings both branches emit (none).
+			emittedBindings := map[string][]string{
+				targetInvalidTemplate: {"detail"},
+				notMovePlayerTemplate: nil,
 			}
 			return &Predicate{
 				Name:              "proposerIsPlayerFromMove",
@@ -531,8 +557,8 @@ func proposerIsPlayerFromMoveConstructor() *PredicateConstructor {
 				Cost:              boardgame.LegalCostTrivial,
 				ClientEvaluable:   true,
 				UsesProposer:      true,
-				EmittedTemplates:  []string{template},
-				EmittedBindings:   map[string][]string{template: nil},
+				EmittedTemplates:  []string{targetInvalidTemplate, notMovePlayerTemplate},
+				EmittedBindings:   emittedBindings,
 				Evaluate: func(ctx Context) Verdict {
 					if ctx.State == nil {
 						return UnknownVerdict("legal: proposerIsPlayerFromMove: state was nil")
@@ -541,9 +567,11 @@ func proposerIsPlayerFromMoveConstructor() *PredicateConstructor {
 					if err != nil {
 						return UnknownVerdict(err.Error())
 					}
-					target = target.EnsureValid(ctx.State)
-					if target < 0 || !target.Valid(ctx.State) || ctx.ProposerPlayerIndex < 0 || !target.Equivalent(ctx.ProposerPlayerIndex) {
-						return FailT(template)
+					if err := boardgame.LegalMovePlayerTargetCheck(ctx.State, target); err != nil {
+						return FailT(targetInvalidTemplate, map[string]BindingValue{"detail": String(err.Error())})
+					}
+					if !boardgame.LegalMovePlayerIsProposer(target, ctx.ProposerPlayerIndex) {
+						return FailT(notMovePlayerTemplate)
 					}
 					return PassVerdict()
 				},

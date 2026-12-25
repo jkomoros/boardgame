@@ -476,7 +476,8 @@ func (p PlayerIndex) Valid(state ImmutableState) bool {
 	return true
 }
 
-// Next returns the next PlayerIndex, wrapping around back to 0 if it overflows,
+// Next returns the next PlayerIndex, wrapping around back to 0 if it overflows
+// (or is otherwise out of range),
 // skipping any players where GameDelegate returns false for PlayerMayBeActive
 // (if all players return false for PlayerMayBeActive it will return the current
 // value). If the delegate returns a non-nil CustomPlayerOrder, the order is
@@ -491,7 +492,9 @@ func (p PlayerIndex) Next(state ImmutableState) PlayerIndex {
 	}
 	original := p
 	p++
-	if int(p) >= len(state.ImmutablePlayerStates()) {
+	//An out-of-range index wraps to 0 whichever end it is off: a negative one
+	//(other than the sentinels above) used to index the player list with it.
+	if int(p) >= len(state.ImmutablePlayerStates()) || p < 0 {
 		p = 0
 	}
 	count := 0
@@ -556,7 +559,9 @@ func (p PlayerIndex) Previous(state ImmutableState) PlayerIndex {
 	}
 	original := p
 	p--
-	if int(p) < 0 {
+	//An out-of-range index wraps to the last player whichever end it is off:
+	//one past the end used to index the player list with it.
+	if int(p) < 0 || int(p) >= len(state.ImmutablePlayerStates()) {
 		p = PlayerIndex(len(state.ImmutablePlayerStates()) - 1)
 	}
 	count := 0

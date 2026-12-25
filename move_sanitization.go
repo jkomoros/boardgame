@@ -120,16 +120,18 @@ func (g *Game) MoveJSONForPlayer(player PlayerIndex, record *MoveStorageRecord) 
 	if g == nil {
 		return nil, errors.New("game was nil")
 	}
-	move, err := record.inflate(g)
-	if err != nil {
-		return nil, err
-	}
 	if record.Version < 1 {
 		return nil, errors.New("move record version must be positive")
 	}
 	state := g.State(record.Version - 1)
 	if state == nil {
 		return nil, fmt.Errorf("couldn't load pre-move state at version %d", record.Version-1)
+	}
+	//Restore the move against the state it was applied to, the same state
+	//its sanitization groups come from, not the head.
+	move, err := record.inflateForState(g, state)
+	if err != nil {
+		return nil, err
 	}
 	groups, err := g.moveSanitizationGroupsFor(state, record.Proposer, player, move)
 	if err != nil {

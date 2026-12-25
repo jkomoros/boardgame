@@ -4,6 +4,8 @@
 		"ID": "D2B8E7E47A412543",
 		"SecretSalt": "747E37273A9AF287",
 		"Version": 20,
+		"ProposalFrontierVersion": 20,
+		"ProposalFrontierKnown": true,
 		"Winners": null,
 		"Finished": false,
 		"Created": "2018-09-23T21:25:43.485226-07:00",
@@ -468,10 +470,9 @@
 						"Eliminated": false,
 						"Hand": {
 							"Deck": "cards",
-							"IDs": null,
+							"IDs": [],
 							"IDsLastSeen": {},
 							"Indexes": [],
-							"MaxSize": 1,
 							"ShuffleCount": 0
 						},
 						"HiddenHand": {
@@ -499,10 +500,9 @@
 						"Eliminated": false,
 						"Hand": {
 							"Deck": "cards",
-							"IDs": null,
+							"IDs": [],
 							"IDsLastSeen": {},
 							"Indexes": [],
-							"MaxSize": 1,
 							"ShuffleCount": 0
 						},
 						"HiddenHand": {
@@ -530,10 +530,9 @@
 						"Eliminated": false,
 						"Hand": {
 							"Deck": "cards",
-							"IDs": null,
+							"IDs": [],
 							"IDsLastSeen": {},
 							"Indexes": [],
-							"MaxSize": 1,
 							"ShuffleCount": 0
 						},
 						"HiddenHand": {
@@ -561,10 +560,9 @@
 						"Eliminated": false,
 						"Hand": {
 							"Deck": "cards",
-							"IDs": null,
+							"IDs": [],
 							"IDsLastSeen": {},
 							"Indexes": [],
-							"MaxSize": 1,
 							"ShuffleCount": 0
 						},
 						"HiddenHand": {
@@ -647,6 +645,9 @@
 						1
 					]
 				}
+			],
+			"Timers": [
+				[]
 			]
 		},
 		{},
@@ -687,12 +688,12 @@
 			"Players": {
 				"0": {
 					"Hand": {
-						"IDs": [
-							null,
-							[
+						"IDs": {
+							"0": [
 								"c69bb5f16e897bf89ddcc0f95c1d22a823116477"
-							]
-						],
+							],
+							"_t": "a"
+						},
 						"IDsLastSeen": {
 							"c69bb5f16e897bf89ddcc0f95c1d22a823116477": [
 								4
@@ -756,12 +757,12 @@
 			"Players": {
 				"1": {
 					"Hand": {
-						"IDs": [
-							null,
-							[
+						"IDs": {
+							"0": [
 								"a4c4eb19ffb5a17e7190bdede70e4b4aecf91d11"
-							]
-						],
+							],
+							"_t": "a"
+						},
 						"IDsLastSeen": {
 							"a4c4eb19ffb5a17e7190bdede70e4b4aecf91d11": [
 								5
@@ -825,12 +826,12 @@
 			"Players": {
 				"2": {
 					"Hand": {
-						"IDs": [
-							null,
-							[
+						"IDs": {
+							"0": [
 								"a0c4e2b57a1a8c106fd7e53307f646a96cdc27f6"
-							]
-						],
+							],
+							"_t": "a"
+						},
 						"IDsLastSeen": {
 							"a0c4e2b57a1a8c106fd7e53307f646a96cdc27f6": [
 								6
@@ -902,12 +903,12 @@
 			"Players": {
 				"3": {
 					"Hand": {
-						"IDs": [
-							null,
-							[
+						"IDs": {
+							"0": [
 								"f4f09d8ae4e184970fbb618c7943bfbcba376c10"
-							]
-						],
+							],
+							"_t": "a"
+						},
 						"IDsLastSeen": {
 							"f4f09d8ae4e184970fbb618c7943bfbcba376c10": [
 								7

@@ -1,0 +1,5028 @@
+{
+	"Description": "Two-player Normal complete game",
+	"Game": {
+		"Name": "pig",
+		"ID": "B7C63F7254A24FB6",
+		"SecretSalt": "083C6CC3CEF90393",
+		"Version": 156,
+		"ProposalFrontierVersion": 156,
+		"ProposalFrontierKnown": true,
+		"Winners": [
+			0
+		],
+		"Finished": true,
+		"Created": "2026-12-21T07:19:47.888857-08:00",
+		"Modified": "2026-12-21T07:19:48.502259-08:00",
+		"NumPlayers": 2,
+		"Agents": [
+			"",
+			""
+		],
+		"Variant": null
+	},
+	"Moves": [
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.00053225Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.0009485Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.001913Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.002399625Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.003699125Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.004410333Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Done Turn",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.005351375Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.005902333Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.007010041Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.007564375Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.008830125Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.009577125Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.010798291Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.011541416Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Done Turn",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.013093Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.014551333Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.016106083Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.016870583Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.018364875Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.019217333Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.02114775Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.02210425Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Done Turn",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.023841833Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.02571725Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.027963916Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.029092083Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -2,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.030153041Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.032354083Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.03348225Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.035618416Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.037506291Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.039625166Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.040831166Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Done Turn",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.043195791Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.04440225Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.047393666Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.04878175Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.051299291Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.052826333Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.056191625Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.05770775Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Done Turn",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.060508333Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.061955083Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.065190041Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.067023541Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -2,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.068372208Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.071433166Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.0729485Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -2,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.075470083Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.078508125Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.080075291Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.083369166Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.085424166Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -2,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.08711625Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.090105416Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.092734958Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.096362291Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.098247666Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -2,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.100215041Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.104482083Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.106527416Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.110833791Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.112785291Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.116596375Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.119257958Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -2,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.121083291Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.125682416Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.127902625Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -2,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.130090333Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.134418083Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.136718333Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.141397541Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.143574875Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.14782275Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.150735708Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Done Turn",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.1547525Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.157020041Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.161182333Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.163551583Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.168722708Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.170844208Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.175706708Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.178419833Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Done Turn",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.1840055Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.186634375Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.192156083Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.194488583Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.199238875Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.2024635Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.206869333Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.209996208Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -2,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.212450791Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.217947875Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.220482416Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -2,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.22306125Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.229015166Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.231669875Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.237490041Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.240216958Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.246133708Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.249054458Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Done Turn",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.2552005Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.257629333Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.264009958Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.2670335Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.273046166Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.2755615Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.281880625Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.284871458Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -2,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.288729833Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.295341Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.298269291Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.304638666Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.307675583Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.314130166Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.317279166Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Done Turn",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.324654708Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.328090125Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.33482025Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.338828291Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -2,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.342008958Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.3492485Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.35293625Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.359539083Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.363601583Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.370699583Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.374815625Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Done Turn",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.382039916Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.385953125Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.39250225Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.397319541Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.405758333Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.409146208Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.416745Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.420945666Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Done Turn",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.42889475Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.432725541Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.458671083Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.464069625Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.487846458Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.504436625Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.527820708Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.531688083Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Done Turn",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.539624708Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.543950291Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 1,
+			"Timestamp": "0001-01-01T00:00:00.551358875Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.556165166Z",
+			"Blob": {
+				"TargetPlayerIndex": 1
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -2,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.559993958Z",
+			"Blob": {}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.568121208Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.573027166Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.581966208Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.586083416Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Roll Dice",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.594838083Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Count Die",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.599978375Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Done Turn",
+			"Version": -1,
+			"Initiator": 0,
+			"Phase": 0,
+			"Proposer": 0,
+			"Timestamp": "0001-01-01T00:00:00.609417458Z",
+			"Blob": {
+				"TargetPlayerIndex": 0
+			}
+		},
+		{
+			"Name": "Finish Turn",
+			"Version": -1,
+			"Initiator": -1,
+			"Phase": 0,
+			"Proposer": -2,
+			"Timestamp": "0001-01-01T00:00:00.613408083Z",
+			"Blob": {}
+		}
+	],
+	"StatePatches": [
+		{
+			"Components": [
+				{
+					"dice": [
+						{
+							"RollCount": 0,
+							"SelectedFace": 0,
+							"Value": 1
+						}
+					]
+				}
+			],
+			"Game": [
+				{
+					"CurrentPlayer": 0,
+					"Die": {
+						"Deck": "dice",
+						"IDs": [
+							"e1248bb40c1d5040452275d70f5d7ba1575c2c4f"
+						],
+						"IDsLastSeen": {
+							"e1248bb40c1d5040452275d70f5d7ba1575c2c4f": 0
+						},
+						"Indexes": [
+							0
+						],
+						"ShuffleCount": 0,
+						"Size": 1
+					},
+					"TargetScore": 100
+				}
+			],
+			"Players": [
+				[
+					{
+						"DieCounted": true,
+						"Done": false,
+						"Eliminated": false,
+						"PlayerInactive": false,
+						"RoundScore": 0,
+						"Score": 0,
+						"SeatClosed": false,
+						"SeatFilled": false
+					},
+					{
+						"DieCounted": true,
+						"Done": false,
+						"Eliminated": false,
+						"PlayerInactive": false,
+						"RoundScore": 0,
+						"Score": 0,
+						"SeatClosed": false,
+						"SeatFilled": false
+					}
+				]
+			],
+			"Timers": [
+				[]
+			]
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							0,
+							1
+						],
+						"SelectedFace": [
+							0,
+							4
+						],
+						"Value": [
+							1,
+							5
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						5
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							1,
+							2
+						],
+						"SelectedFace": [
+							4,
+							2
+						],
+						"Value": [
+							5,
+							3
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						5,
+						8
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							2,
+							3
+						],
+						"SelectedFace": [
+							2,
+							3
+						],
+						"Value": [
+							3,
+							4
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						8,
+						12
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"Done": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					0,
+					1
+				]
+			},
+			"Players": {
+				"0": {
+					"Done": [
+						true,
+						false
+					],
+					"RoundScore": [
+						12,
+						0
+					],
+					"Score": [
+						0,
+						12
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							3,
+							4
+						],
+						"SelectedFace": [
+							3,
+							2
+						],
+						"Value": [
+							4,
+							3
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						3
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							4,
+							5
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						3,
+						6
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							5,
+							6
+						],
+						"SelectedFace": [
+							2,
+							1
+						],
+						"Value": [
+							3,
+							2
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						6,
+						8
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"Done": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					1,
+					0
+				]
+			},
+			"Players": {
+				"1": {
+					"Done": [
+						true,
+						false
+					],
+					"RoundScore": [
+						8,
+						0
+					],
+					"Score": [
+						0,
+						8
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							6,
+							7
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						2
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							7,
+							8
+						],
+						"SelectedFace": [
+							1,
+							3
+						],
+						"Value": [
+							2,
+							4
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						2,
+						6
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							8,
+							9
+						],
+						"SelectedFace": [
+							3,
+							4
+						],
+						"Value": [
+							4,
+							5
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						6,
+						11
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"Done": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					0,
+					1
+				]
+			},
+			"Players": {
+				"0": {
+					"Done": [
+						true,
+						false
+					],
+					"RoundScore": [
+						11,
+						0
+					],
+					"Score": [
+						12,
+						23
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							9,
+							10
+						],
+						"SelectedFace": [
+							4,
+							0
+						],
+						"Value": [
+							5,
+							1
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"Eliminated": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					1,
+					0
+				]
+			},
+			"Players": {
+				"1": {
+					"Eliminated": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							10,
+							11
+						],
+						"SelectedFace": [
+							0,
+							4
+						],
+						"Value": [
+							1,
+							5
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						5
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							11,
+							12
+						],
+						"SelectedFace": [
+							4,
+							2
+						],
+						"Value": [
+							5,
+							3
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						5,
+						8
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							12,
+							13
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						8,
+						11
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"Done": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					0,
+					1
+				]
+			},
+			"Players": {
+				"0": {
+					"Done": [
+						true,
+						false
+					],
+					"RoundScore": [
+						11,
+						0
+					],
+					"Score": [
+						23,
+						34
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							13,
+							14
+						],
+						"SelectedFace": [
+							2,
+							4
+						],
+						"Value": [
+							3,
+							5
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						5
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							14,
+							15
+						],
+						"SelectedFace": [
+							4,
+							1
+						],
+						"Value": [
+							5,
+							2
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						5,
+						7
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							15,
+							16
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						7,
+						9
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"Done": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					1,
+					0
+				]
+			},
+			"Players": {
+				"1": {
+					"Done": [
+						true,
+						false
+					],
+					"RoundScore": [
+						9,
+						0
+					],
+					"Score": [
+						8,
+						17
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							16,
+							17
+						],
+						"SelectedFace": [
+							1,
+							0
+						],
+						"Value": [
+							2,
+							1
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"Eliminated": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					0,
+					1
+				]
+			},
+			"Players": {
+				"0": {
+					"Eliminated": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							17,
+							18
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"Eliminated": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					1,
+					0
+				]
+			},
+			"Players": {
+				"1": {
+					"Eliminated": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							18,
+							19
+						],
+						"SelectedFace": [
+							0,
+							5
+						],
+						"Value": [
+							1,
+							6
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						6
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							19,
+							20
+						],
+						"SelectedFace": [
+							5,
+							0
+						],
+						"Value": [
+							6,
+							1
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"Eliminated": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					0,
+					1
+				]
+			},
+			"Players": {
+				"0": {
+					"Eliminated": [
+						true,
+						false
+					],
+					"RoundScore": [
+						6,
+						0
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							20,
+							21
+						],
+						"SelectedFace": [
+							0,
+							3
+						],
+						"Value": [
+							1,
+							4
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						4
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							21,
+							22
+						],
+						"SelectedFace": [
+							3,
+							0
+						],
+						"Value": [
+							4,
+							1
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"Eliminated": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					1,
+					0
+				]
+			},
+			"Players": {
+				"1": {
+					"Eliminated": [
+						true,
+						false
+					],
+					"RoundScore": [
+						4,
+						0
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							22,
+							23
+						],
+						"SelectedFace": [
+							0,
+							5
+						],
+						"Value": [
+							1,
+							6
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						6
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							23,
+							24
+						],
+						"SelectedFace": [
+							5,
+							3
+						],
+						"Value": [
+							6,
+							4
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						6,
+						10
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							24,
+							25
+						],
+						"SelectedFace": [
+							3,
+							0
+						],
+						"Value": [
+							4,
+							1
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"Eliminated": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					0,
+					1
+				]
+			},
+			"Players": {
+				"0": {
+					"Eliminated": [
+						true,
+						false
+					],
+					"RoundScore": [
+						10,
+						0
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							25,
+							26
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"Eliminated": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					1,
+					0
+				]
+			},
+			"Players": {
+				"1": {
+					"Eliminated": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							26,
+							27
+						],
+						"SelectedFace": [
+							0,
+							5
+						],
+						"Value": [
+							1,
+							6
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						6
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							27,
+							28
+						],
+						"SelectedFace": [
+							5,
+							3
+						],
+						"Value": [
+							6,
+							4
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						6,
+						10
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							28,
+							29
+						],
+						"SelectedFace": [
+							3,
+							1
+						],
+						"Value": [
+							4,
+							2
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						10,
+						12
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"Done": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					0,
+					1
+				]
+			},
+			"Players": {
+				"0": {
+					"Done": [
+						true,
+						false
+					],
+					"RoundScore": [
+						12,
+						0
+					],
+					"Score": [
+						34,
+						46
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							29,
+							30
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						2
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							30,
+							31
+						],
+						"SelectedFace": [
+							1,
+							3
+						],
+						"Value": [
+							2,
+							4
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						2,
+						6
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							31,
+							32
+						],
+						"SelectedFace": [
+							3,
+							4
+						],
+						"Value": [
+							4,
+							5
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						6,
+						11
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"Done": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					1,
+					0
+				]
+			},
+			"Players": {
+				"1": {
+					"Done": [
+						true,
+						false
+					],
+					"RoundScore": [
+						11,
+						0
+					],
+					"Score": [
+						17,
+						28
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							32,
+							33
+						],
+						"SelectedFace": [
+							4,
+							2
+						],
+						"Value": [
+							5,
+							3
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						3
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							33,
+							34
+						],
+						"SelectedFace": [
+							2,
+							4
+						],
+						"Value": [
+							3,
+							5
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						3,
+						8
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							34,
+							35
+						],
+						"SelectedFace": [
+							4,
+							0
+						],
+						"Value": [
+							5,
+							1
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"Eliminated": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					0,
+					1
+				]
+			},
+			"Players": {
+				"0": {
+					"Eliminated": [
+						true,
+						false
+					],
+					"RoundScore": [
+						8,
+						0
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							35,
+							36
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"Eliminated": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					1,
+					0
+				]
+			},
+			"Players": {
+				"1": {
+					"Eliminated": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							36,
+							37
+						],
+						"SelectedFace": [
+							0,
+							5
+						],
+						"Value": [
+							1,
+							6
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						6
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							37,
+							38
+						],
+						"SelectedFace": [
+							5,
+							1
+						],
+						"Value": [
+							6,
+							2
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						6,
+						8
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							38,
+							39
+						],
+						"SelectedFace": [
+							1,
+							4
+						],
+						"Value": [
+							2,
+							5
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						8,
+						13
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"Done": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					0,
+					1
+				]
+			},
+			"Players": {
+				"0": {
+					"Done": [
+						true,
+						false
+					],
+					"RoundScore": [
+						13,
+						0
+					],
+					"Score": [
+						46,
+						59
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							39,
+							40
+						],
+						"SelectedFace": [
+							4,
+							2
+						],
+						"Value": [
+							5,
+							3
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						3
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							40,
+							41
+						],
+						"SelectedFace": [
+							2,
+							5
+						],
+						"Value": [
+							3,
+							6
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						3,
+						9
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							41,
+							42
+						],
+						"SelectedFace": [
+							5,
+							0
+						],
+						"Value": [
+							6,
+							1
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"Eliminated": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					1,
+					0
+				]
+			},
+			"Players": {
+				"1": {
+					"Eliminated": [
+						true,
+						false
+					],
+					"RoundScore": [
+						9,
+						0
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							42,
+							43
+						],
+						"SelectedFace": [
+							0,
+							1
+						],
+						"Value": [
+							1,
+							2
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						2
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							43,
+							44
+						],
+						"SelectedFace": [
+							1,
+							3
+						],
+						"Value": [
+							2,
+							4
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						2,
+						6
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							44,
+							45
+						],
+						"SelectedFace": [
+							3,
+							4
+						],
+						"Value": [
+							4,
+							5
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						6,
+						11
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"Done": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					0,
+					1
+				]
+			},
+			"Players": {
+				"0": {
+					"Done": [
+						true,
+						false
+					],
+					"RoundScore": [
+						11,
+						0
+					],
+					"Score": [
+						59,
+						70
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							45,
+							46
+						],
+						"SelectedFace": [
+							4,
+							0
+						],
+						"Value": [
+							5,
+							1
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"Eliminated": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					1,
+					0
+				]
+			},
+			"Players": {
+				"1": {
+					"Eliminated": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							46,
+							47
+						],
+						"SelectedFace": [
+							0,
+							5
+						],
+						"Value": [
+							1,
+							6
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						6
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							47,
+							48
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						6,
+						12
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							48,
+							49
+						],
+						"SelectedFace": [
+							5,
+							2
+						],
+						"Value": [
+							6,
+							3
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						12,
+						15
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"Done": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					0,
+					1
+				]
+			},
+			"Players": {
+				"0": {
+					"Done": [
+						true,
+						false
+					],
+					"RoundScore": [
+						15,
+						0
+					],
+					"Score": [
+						70,
+						85
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							49,
+							50
+						],
+						"SelectedFace": [
+							2,
+							5
+						],
+						"Value": [
+							3,
+							6
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						6
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							50,
+							51
+						],
+						"SelectedFace": [
+							5,
+							2
+						],
+						"Value": [
+							6,
+							3
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						6,
+						9
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							51,
+							52
+						],
+						"SelectedFace": [
+							2,
+							1
+						],
+						"Value": [
+							3,
+							2
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						9,
+						11
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"Done": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					1,
+					0
+				]
+			},
+			"Players": {
+				"1": {
+					"Done": [
+						true,
+						false
+					],
+					"RoundScore": [
+						11,
+						0
+					],
+					"Score": [
+						28,
+						39
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							52,
+							53
+						],
+						"SelectedFace": [
+							1,
+							3
+						],
+						"Value": [
+							2,
+							4
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						4
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							53,
+							54
+						],
+						"SelectedFace": [
+							3,
+							4
+						],
+						"Value": [
+							4,
+							5
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						4,
+						9
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							54,
+							55
+						],
+						"SelectedFace": [
+							4,
+							2
+						],
+						"Value": [
+							5,
+							3
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						9,
+						12
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"Done": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					0,
+					1
+				]
+			},
+			"Players": {
+				"0": {
+					"Done": [
+						true,
+						false
+					],
+					"RoundScore": [
+						12,
+						0
+					],
+					"Score": [
+						85,
+						97
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							55,
+							56
+						],
+						"SelectedFace": [
+							2,
+							0
+						],
+						"Value": [
+							3,
+							1
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"1": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"1": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"Eliminated": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					1,
+					0
+				]
+			},
+			"Players": {
+				"1": {
+					"Eliminated": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							56,
+							57
+						],
+						"SelectedFace": [
+							0,
+							3
+						],
+						"Value": [
+							1,
+							4
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						0,
+						4
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							57,
+							58
+						],
+						"SelectedFace": [
+							3,
+							4
+						],
+						"Value": [
+							4,
+							5
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						4,
+						9
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Components": {
+				"dice": {
+					"0": {
+						"RollCount": [
+							58,
+							59
+						],
+						"SelectedFace": [
+							4,
+							2
+						],
+						"Value": [
+							5,
+							3
+						]
+					},
+					"_t": "a"
+				}
+			},
+			"Players": {
+				"0": {
+					"DieCounted": [
+						true,
+						false
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"DieCounted": [
+						false,
+						true
+					],
+					"RoundScore": [
+						9,
+						12
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Players": {
+				"0": {
+					"Done": [
+						false,
+						true
+					]
+				},
+				"_t": "a"
+			}
+		},
+		{
+			"Game": {
+				"CurrentPlayer": [
+					0,
+					1
+				]
+			},
+			"Players": {
+				"0": {
+					"Done": [
+						true,
+						false
+					],
+					"RoundScore": [
+						12,
+						0
+					],
+					"Score": [
+						97,
+						109
+					]
+				},
+				"_t": "a"
+			}
+		}
+	]
+}

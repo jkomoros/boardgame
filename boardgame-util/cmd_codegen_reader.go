@@ -2,8 +2,6 @@ package main
 
 import (
 	"github.com/bobziuchkovski/writ"
-	"github.com/jkomoros/boardgame/boardgame-util/internal/fileutil"
-	codegenPkg "github.com/jkomoros/boardgame/boardgame-util/lib/codegen"
 )
 
 type codegenReader struct {
@@ -18,21 +16,13 @@ func (c *codegenReader) Run(p writ.Path, positional []string) {
 
 	parent := c.Parent().(*codegen)
 
-	readerOutput, testReaderOutput, err := codegenPkg.ProcessReaders(pkgDirectory)
-
-	if err != nil {
-		c.Base().errAndQuit("Couldn't process readers: " + err.Error())
+	testFile := parent.OutputFileTest
+	if c.DontOutputReaderTest {
+		testFile = ""
 	}
 
-	outputs := make(map[string][]byte, 2)
-	if readerOutput != "" {
-		outputs[parent.OutputFile] = []byte(readerOutput)
-	}
-	if !c.DontOutputReaderTest && testReaderOutput != "" {
-		outputs[parent.OutputFileTest] = []byte(testReaderOutput)
-	}
-	if err := fileutil.WriteFilesAtomic(pkgDirectory, outputs, true, 0o644); err != nil {
-		c.Base().errAndQuit("Couldn't publish generated reader files: " + err.Error())
+	if err := generateReaders(pkgDirectory, parent.OutputFile, testFile); err != nil {
+		c.Base().errAndQuit(err.Error())
 	}
 
 }
@@ -78,6 +68,10 @@ The outputted readers, readsetters, and readsetconfigurers use a hard-
 coded list of fields for performance (reflection would be about 30% slower
 under normal usage). You should re-generate output every time you add a
 struct or modify the fields on a struct.
+
+If the package has no annotated structs, no file is written. A generated file
+left over from an earlier run is removed; a hand-written file of the same name
+is left alone.
 
 If PKGNAME parameter is missing, "." is assumed.
 

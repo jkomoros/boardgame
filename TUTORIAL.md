@@ -154,7 +154,7 @@ type gameState struct {
 }
 ```
 
-The `constraints` sub-package provides pre-built constraints: `MaxNumComponents`, `Unique`, `Same`, and `MaxDistinctValues`. See the `constraints` package documentation for details on property path syntax and available constraints.
+The `constraints` sub-package provides pre-built constraints: `MaxNumComponents`, `Unique`, `Same`, `Only`, and `MaxDistinctValues`. `Same` (`same(Type)`) lets the first component into an empty stack decide the value; `Only` (`only(Type,iron)`) names the value, so the stack refuses everything else even when empty. See the `constraints` package documentation for details on property path syntax and available constraints.
 
 > **Declare the deck in the tag, not only in the constructor.** A stack you
 > build by hand in `GameStateConstructor` — `traitCards.NewStack(0)` on an
@@ -818,7 +818,7 @@ func (g *gameDelegate) ConfigureLegalTemplates() map[string]string {
 
 `moves.WithLegalPreconditions(specs ...legal.Spec)` is a `CustomConfigurationOption`, passed to `auto.Config`/`auto.MustConfig` just like `WithHelpText` or `WithSourceProperty`. Calling it opts a move in, even with zero specs; the zero-argument spelling publishes and evaluates only the move base's contributed checks. Each `legal.Spec` names one predicate from the `legal` package's catalog (`peer to constraints — see package legal`); at boot, `NewGameManager` resolves every spec, validates every path it references, and assembles one ordered plan per move type: the move's *contributed* specs (derived automatically from the supported move base's own configuration — phase, move-progression, stack constraints, and, for `CurrentPlayer`, the proposer check) first, then your authored specs from `WithLegalPreconditions`, in the order you wrote them. Field-independent predicates may be memoized, but memoization never changes evaluation or ledger order. Implementing `LegalCustom` or calling `WithoutLegalPrecondition` also opts the move in automatically, because each is already an unambiguous request to assemble a plan.
 
-For an existing `Legal()` method: confirm its base is supported; remove the base super-call; move fixed path-shaped gates into `WithLegalPreconditions` in their original order; and, if algorithmic residue remains, rename `Legal` to `LegalCustom`. `LegalCustom` automatically opts the move in and runs last. Keep a wholesale `Legal()` only for unsupported bases or logic that cannot safely compose with a plan.
+For an existing `Legal()` method: remove the base super-call; move fixed path-shaped gates into `WithLegalPreconditions` in their original order; and, if algorithmic residue remains, rename `Legal` to `LegalCustom`. `LegalCustom` automatically opts the move in and runs last. Any framework base works: the base's own checks are already part of its contribution. Keep a wholesale `Legal()` only for logic that cannot safely compose with a plan.
 
 The most common catalog predicates (full list: `legal.DefaultConstructors()`; representative signatures are compile-checked in `examples/memory/tutorial_snippets_test.go`):
 
@@ -856,20 +856,27 @@ The most common catalog predicates (full list: `legal.DefaultConstructors()`; re
 
 `legal.ProposerIsCurrentPlayer()` exists too, but you'll rarely author it directly — `moves.CurrentPlayer` contributes it automatically, matching what `CurrentPlayer.Legal()` always checked. For a move that acts on behalf of a player named by one of its fields without requiring that player to be the current player, author `legal.ProposerIsPlayerFromMove("TargetPlayerIndex")`; admin engine moves bypass that actor check explicitly, while Observer and Any are rejected as actors.
 
-**Path grammar**, for any predicate above that takes a `path`/`stackPath`/`idxField` string argument: `"game.X"`, `"player.X"` (the current player), `"proposer.X"` (the concrete proposing player), `"move.X"` (a field on the move being evaluated), `"players[*].X"` (quantifier-only, inside `AllActivePlayers`), and `"players[move.<Field>].<Prop>"` — the player state of whichever player the move's own `<Field>` names. That field must be `boardgame.PlayerIndex`-typed; a plain int is a boot error because nothing marks it as a player index.
+**Path grammar**, for any predicate above that takes a `path`/`stackPath`/`idxField` string argument: `"game.X"`, `"player.X"` (the move's player — see below), `"proposer.X"` (the concrete proposing player, regardless of whose turn it is), `"move.X"` (a field on the move being evaluated), `"players[*].X"` (quantifier-only, inside `AllActivePlayers`), and `"players[move.<Field>].<Prop>"` — the player state of whichever player the move's own `<Field>` names. That field must be `boardgame.PlayerIndex`-typed; a plain int is a boot error because nothing marks it as a player index.
 
 For behavior-aware predicates, prefer typed selectors instead of writing those paths yourself:
 
 ```go
 moves.WithLegalPreconditions(
-    // Correct during simultaneous play, where CurrentPlayer may be AnyPlayerIndex.
-    legal.PlayerHasNotSubmitted(legal.Proposer()),
-    // Select a player through a PlayerIndex field on the move.
-    legal.PlayerSeatIsFilled(legal.PlayerFromMove("TargetPlayerIndex")),
+    // "You": the player this move is made for, in every phase.
+    legal.PlayerHasNotSubmitted(legal.Player()),
+    // A player the move targets, named by a PlayerIndex field on the move.
+    legal.PlayerSeatIsFilled(legal.PlayerFromMove("VoteTarget")),
 )
 ```
 
-`legal.CurrentPlayer()` selects `player.X`; `legal.Proposer()` selects `proposer.X`; and `legal.PlayerFromMove("Field")` selects `players[move.Field].X`. `PlayerSelector` is symbolic: all three variants share one player-index-source resolver and never manufacture a player for a sentinel. During simultaneous play `AnyPlayerIndex` is only the current-player wildcard; the proposer remains concrete. Observer and Any are invalid proposers. Semantic behavior helpers used with `Proposer()` explicitly bypass actor eligibility for `AdminPlayerIndex`; current-player and move-selected state requirements still run.
+`legal.Player()` selects `player.X`, **the player the move is made for**, which is the same player `"player.Hand"` means in `WithSourceProperty`/`WithDestinationProperty`:
+
+- For a move built on `moves.CurrentPlayer` or `moves.AnyPlayer`, it is the player the move names: the proposer, or, when an admin proposes on a player's behalf, that player (`TargetPlayerIndex`). This holds in every phase. `moves.CurrentPlayer`'s own turn check already requires that player to be the current one, and a `moves.AnyPlayer` move reads its own player even when it is made out of turn or while the current player is `ObserverPlayerIndex`.
+- For any other move (`moves.Default`, fix-ups), it is the game's current player. During simultaneous play, when your delegate's `CurrentPlayerIndex` returns the `AnyPlayerIndex` wildcard, it is the proposer instead. An `ObserverPlayerIndex` current player (nobody may move) fails closed.
+
+`legal.CurrentPlayer()` is the deprecated former name of `legal.Player()` and selects the same path.
+
+`legal.PlayerFromMove("Field")` selects `players[move.Field].X`: a player the move *names*, such as a vote or attack target or a card recipient. A plain `moves.Default` move made out of turn on a named player's behalf should pair it with `legal.ProposerIsPlayerFromMove("Field")`, as valentine does; an admin acting for that player is then checked as that player. `legal.Proposer()` selects `proposer.X`, the proposing player whatever the turn. It has no on-behalf form, so semantic behavior helpers used with `Proposer()` skip the check entirely for `AdminPlayerIndex`; use it only when admin should really be exempt. `PlayerSelector` is symbolic: none of the three manufactures a player for a sentinel, and Observer and Any are invalid proposers.
 
 Behavior helpers describe canonical persisted bool fields; they do not call arbitrary behavior methods or inject policy merely because state embeds a behavior. The move explicitly chooses the rule, player, and polarity.
 
@@ -923,7 +930,7 @@ func (m *moveMoveToken) LegalCustom(state boardgame.ImmutableState, proposer boa
 }
 ```
 
-`legal.Errorf(templateKey, bindings)` returns an `error` that carries a structured, template-rendered message, exactly like a declarative Fail — use it instead of `errors.New` inside `LegalCustom` when you want the same explainability the catalog gets for free. A plain `errors.New` still works; it's wrapped as a one-off template. Implementing `LegalCustom` automatically opts a supported move into declarative legality, so a custom-only move needs no ceremonial constructor option. `LegalCustom` on an unsupported base or on a move that also wholesale-overrides `Legal()` is a boot error, since no safe plan seam could reach it.
+`legal.Errorf(templateKey, bindings)` returns an `error` that carries a structured, template-rendered message, exactly like a declarative Fail — use it instead of `errors.New` inside `LegalCustom` when you want the same explainability the catalog gets for free. A plain `errors.New` still works; it's wrapped as a one-off template. Implementing `LegalCustom` automatically opts the move into declarative legality, so a custom-only move needs no ceremonial constructor option. `LegalCustom` on a move that embeds no framework move type, or that also wholesale-overrides `Legal()`, is a boot error, since no plan seam could reach it.
 
 **`WithoutLegalPrecondition(name moves.PreconditionName)`** suppresses one *contributed* check by its stable name — pass one of the exported constants `moves.PreconditionInPhase`, `moves.PreconditionInProgression`, `moves.PreconditionStackConstraints`, `moves.PreconditionProposerIsCurrentPlayer`, `moves.PreconditionMayMoveFirstToSlot`, `moves.PreconditionMayMoveToSlot`, or `moves.PreconditionMayMoveFirstTo` — for a move that wants to opt out of something it would otherwise inherit, or (for the last three) to *reorder* the component-moving verbs' own check behind a gate of its own. Calling it also opts the move in; requiring a separate marker would make an explicit suppression silently inert:
 
@@ -969,12 +976,12 @@ Today the *server* is still the one evaluating every predicate (there is no Type
 
 The wire catalog is v4. It includes counts, typed equality, move-field-indexed player paths, explicit negation leaves, typed proposer selectors, explicit admin policy, and the stricter client-evaluability contract. Some honest boundaries remain:
 
-- **`player.X` still means current player, not proposer.** Use `legal.Proposer()` for a proposing player's persisted behavior state during simultaneous play, or `legal.PlayerFromMove("Field")` when the move explicitly names the relevant player. Proposer reads are conservatively marked client-evaluable only when every player's sanitization policy exposes that property; this avoids assuming the ledger viewer and proposer are always the same identity.
+- **`player.X` is sometimes evaluable only conservatively.** When it names the proposer rather than the current player (during simultaneous play, or for a `moves.AnyPlayer` move), the client-evaluability check, which receives a viewer rather than a trusted proposer, marks the read client-evaluable only when every player's sanitization policy exposes that property, as it does for any `proposer.X` read.
 - **Stack-count/emptiness now has catalog primitives** (`StackCount`/`StackEmpty`/`StackNotEmpty`, above) — the v1 gap that blocked the most real migrations (debuganimations, pass, darwin, valentine all hit it) is closed.
 - **Typed equality now has a catalog primitive** (`PropEquals`/`PropNotEquals`, above) — int/bool/enum/`PlayerIndex` compares, including the `"observer"`/`"admin"` specials, no longer force a fallback to `LegalCustom`. One honest wrinkle: an unknown enum value NAME or a mismatched-type value is a `LegalUnknown` at *evaluate* time, not a boot-time construction error (a constructor-time typo guard catches most cases when a chest is available, but the "unknown enum name = boot error" design-doc aspiration isn't fully delivered — see the completeness-round spec's implementation notes).
 - **Negation is explicit-leaf-only, not general.** `PlayerBoolIs(prop, false)`, `PropNotEquals`, and `ComponentAbsentAt` cover common single-property negations; `any` remains the only compositor, so `(A∧B)∨(C∧D)` stays `LegalCustom`.
 - **`AllActivePlayers`'s inner leaf only accepts int/bool-typed properties** (`PlayerBool`/`PlayerBoolIs`, player-path `PropAtLeast`/`PropCompare`, or an `Any` of those) — a per-player quantifier over an enum- or `PlayerIndex`-typed property (e.g. "every active player has voted", where the vote is a `PlayerIndex`) has no expression yet, even though `PropEquals` supports those types at the top level. Real gap, not yet closed — found migrating a werewolf-shaped game.
-- **The composition seam is `moves.CurrentPlayer`, `moves.Default`, `moves.DrawToPlayer`, `moves.FixUp`, `moves.FixUpMulti`, `moves.MoveComponentToSlot`, `moves.RecordCurrentPlayerChoice` and `moves.StartPhase`.** `CurrentPlayer` has a plan-aware `Legal` override and returns after its `Default.Legal` super-call evaluates a plan, avoiding duplicate proposer enforcement. `DrawToPlayer` and `MoveComponentToSlot` — the reusable "draw a card" and "play a card" verbs — declare no `Legal()` of their own at all: their legality is entirely contributed preconditions on top of `CurrentPlayer`'s, so a move embedding one keeps the full declarative surface. Other framework move types remain opaque and reject declarative configuration at boot.
+- **Every framework move type composes.** Each framework base contributes its own legality, so a move embedding `moves.FinishTurn`, `moves.RoundRobin`, `moves.DealCountComponents`, `moves.AnyPlayer`, a seat move or anything else opts in exactly like one embedding `moves.Default`. `moves.AnyPlayer`'s own checks are catalog atoms (`proposerIsPlayerFromMove`, and `playerBoolAt` on `SeatFilled` in a seated game), so a client can evaluate them; an unset `TargetPlayerIndex` is filled in from the proposer when the move is proposed, not by `Legal`. Where a base's own check calls back into your Go (`TurnDone`, `ConditionMet`, `TargetCount`, ...), it is a named framework check (`moves.PreconditionFinishTurn`, ...): LegalCustom contributed by the base, server-only, rendered with the base's own error text. It can be moved — `WithoutLegalPrecondition(moves.PreconditionFinishTurn)` plus `moves.FrameworkPrecondition(moves.PreconditionFinishTurn)` where you want it in `WithLegalPreconditions` — but never removed. Your `Legal()` override must super-call the base you embed (not a further ancestor); boot fails naming the skipped check otherwise.
 - **`MayMoveTo`/`MayMoveToSlot` take a single index field**, used for both the source lookup and (for `MayMoveToSlot`) the destination slot — there's no variant for a source index and a *different* destination index.
 - **`DynamicComponentValues` still have no path grammar equivalent.** A check that reads a component's per-game dynamic values (as opposed to its static chest-defined `Values()`) — a card's current face-up type after a swap, a species' population counter, and the like — has no declarative expression at all; it always needs `LegalCustom`. This is the single most common reason a real move stays partially opaque across every game surveyed so far.
 
@@ -4409,19 +4416,21 @@ You can see it in action in Blackjack:
 ```go
 	//...
 		moves.AddOrderedForPhase(phaseInitialDeal,
+			//Because we have behavior.InactivePlayer, we need to re-activate players... if there are any to run
+			moves.DefaultRoundSetup(auto),
 			auto.MustConfig(
 				new(moves.DealCountComponents),
 				moves.WithMoveName("Deal Initial Hidden Card"),
 				moves.WithHelpText("Deals a hidden card to each player"),
-				moves.WithGameStack("DrawStack"),
-				moves.WithPlayerStack("HiddenHand"),
+				moves.WithGameProperty("DrawStack"),
+				moves.WithPlayerProperty("HiddenHand"),
 			),
 			auto.MustConfig(
 				new(moves.DealCountComponents),
 				moves.WithMoveName("Deal Initial Visible Card"),
 				moves.WithHelpText("Deals a visible card to each player"),
-				moves.WithGameStack("DrawStack"),
-				moves.WithPlayerStack("VisibleHand"),
+				moves.WithGameProperty("DrawStack"),
+				moves.WithPlayerProperty("VisibleHand"),
 			),
 			auto.MustConfig(
 				new(moves.StartPhase),
@@ -4444,6 +4453,100 @@ By default move progressions are simple serial lists of moves that must occur in
 The last move in that section is of type `moves.StartPhase`. It needs to be configured with a `WithPhaseToStart`. Often you don't need to override its Legal or Apply at all (the Legal it inherits from Base is sufficient), and can just use the naked `moves.StartPhase` struct itself without embedding it in your own struct.
 
 It is common for the last move of an ordered round to have a move that advances to the next phase. 
+
+#### Playing multiple rounds
+
+Nothing says a phase can only be entered once. A game with rounds is just a set of phases whose last `moves.StartPhase` points back at the first one. Blackjack plays several rounds this way. Its phases are:
+
+```go
+//boardgame:codegen
+const (
+	phaseGathering = iota
+	phaseInitialDeal
+	phaseNormalPlay
+	phaseRoundCleanup
+)
+```
+
+`phaseGathering` happens once (see [Gathering](#gathering)). The other three are the loop: `phaseInitialDeal` → `phaseNormalPlay` → `phaseRoundCleanup` → back to `phaseInitialDeal`.
+
+**Leaving normal play.** `phaseNormalPlay` is unordered (`moves.AddForPhase`), so something has to notice that the round is over. That is `moveStartRoundCleanup`, a struct that embeds `moves.StartPhase` and adds nothing but a precondition: every active player has busted or stood.
+
+```go
+			auto.MustConfig(
+				new(moveStartRoundCleanup),
+				moves.WithHelpText("When all players have finished, transitions to round cleanup."),
+				moves.WithPhaseToStart(phaseRoundCleanup, phaseEnum),
+				moves.WithLegalPreconditions(
+					legal.AllActivePlayers(
+						legal.Any(legal.PlayerBool("Eliminated"), legal.PlayerBool("Stood")),
+					).WithMessage("cleanup.players_unfinished"),
+				),
+			),
+```
+
+`moves.StartPhase` is a fix-up move, so as soon as the last player stands or busts the engine proposes it by itself.
+
+**The cleanup phase.** `phaseRoundCleanup` is an ordered progression of fix-up moves, so the whole phase runs with no player input:
+
+```go
+		moves.AddOrderedForPhase(phaseRoundCleanup,
+			auto.MustConfig(
+				new(moveAccumulateScores),
+				moves.WithHelpText("Adds each player's hand value to their total score."),
+			),
+			auto.MustConfig(
+				new(moveCollectCards),
+				moves.WithHelpText("Collects all cards from players back to the discard pile."),
+			),
+			auto.MustConfig(
+				new(moveResetPlayerForNewRound),
+				moves.WithHelpText("Resets player flags for the next round."),
+			),
+			auto.MustConfig(
+				new(moveIncrementRoundsCompleted),
+				moves.WithHelpText("Increments the round counter."),
+			),
+			auto.MustConfig(
+				new(moves.StartPhase),
+				moves.WithMoveName("Start Next Round"),
+				moves.WithPhaseToStart(phaseInitialDeal, phaseEnum),
+			),
+		),
+```
+
+Each of the four custom moves embeds `moves.FixUp` and does one thing: `moveAccumulateScores` adds each non-busted player's `HandValue()` to their `Score`, `moveCollectCards` moves every `HiddenHand` and `VisibleHand` to `DiscardStack`, `moveResetPlayerForNewRound` clears `Eliminated` and `Stood` and passes `CurrentPlayer` on, and `moveIncrementRoundsCompleted` bumps `RoundsCompleted`. The ordering machinery decides when each one runs; their `Legal` methods only add a check that there is still work for them to do.
+
+The last move is what closes the loop. It is a plain `moves.StartPhase` that starts `phaseInitialDeal` again. Blackjack configures the bare `moves.StartPhase` struct three times, and move names must be unique, which is why this one is given its own with `moves.WithMoveName("Start Next Round")` (the gathering phase's is `"Begin Game"`; the one in `phaseInitialDeal` keeps the derived name).
+
+Back in `phaseInitialDeal`, the same progression you saw above deals a fresh hidden and visible card to everyone, and its own `StartPhase` starts `phaseNormalPlay`. The cards went to the discard pile rather than back to the draw stack; `moves.ShuffleDiscardIntoDraw`, added with `moves.Add` so it is legal in any phase, shuffles them back in whenever `DrawStack` runs out. As noted above, a move that is legal in every phase doesn't disturb an ordered progression it happens to fire in the middle of.
+
+**Deciding when to stop.** The number of rounds is a [variant](#variants), `maxrounds`, copied into the game state when the game is set up:
+
+```go
+func (g *gameDelegate) BeginSetUp(state boardgame.State, variant boardgame.Variant) error {
+	game, _ := concreteStates(state)
+	maxRounds, err := strconv.Atoi(variant[variantKeyMaxRounds])
+	if err != nil {
+		maxRounds = defaultMaxRounds
+	}
+	game.MaxRounds = maxRounds
+	return nil
+}
+```
+
+Nothing in the phase loop knows about the limit. The loop just keeps going, and the delegate says when the game is over:
+
+```go
+func (g *gameDelegate) GameEndConditionMet(state boardgame.ImmutableState) bool {
+	game, _ := concreteStates(state)
+	return game.RoundsCompleted >= game.MaxRounds
+}
+```
+
+The engine checks whether the game is finished after every move, so the game ends right after `moveIncrementRoundsCompleted` applies for the last time, before "Start Next Round" can fire. Because `playerState` embeds `behaviors.ScoreBehavior`, `base.GameDelegate`'s default `CheckGameFinished` picks the winners from the `Score` that `moveAccumulateScores` has been adding to all along.
+
+The pattern generalizes: one phase per stage of a round, a last `StartPhase` that points back at the first stage, a counter in game state that a cleanup move increments, and a `GameEndConditionMet` that reads it.
 
 #### Round Robin
 

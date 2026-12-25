@@ -21,20 +21,16 @@ type gameDelegate struct {
 	base.GameDelegate
 }
 
-var memoizedDelegateName string
+// delegateName is this package's name, which NewGameManager requires Name()
+// to return. It is computed once, when the package is initialized, so that
+// managers created concurrently read it without racing.
+var delegateName = func() string {
+	pathPieces := strings.Split(reflect.TypeFor[gameDelegate]().PkgPath(), "/")
+	return pathPieces[len(pathPieces)-1]
+}()
 
 func (g *gameDelegate) Name() string {
-
-	//If our package name and delegate.Name() don't match, NewGameManager will
-	//fail with an error. Given they have to be the same, we might as well
-	//just ensure they are actually the same, via a one-time reflection.
-
-	if memoizedDelegateName == "" {
-		pkgPath := reflect.ValueOf(g).Elem().Type().PkgPath()
-		pathPieces := strings.Split(pkgPath, "/")
-		memoizedDelegateName = pathPieces[len(pathPieces)-1]
-	}
-	return memoizedDelegateName
+	return delegateName
 }
 
 func (g *gameDelegate) DisplayName() string {
@@ -45,7 +41,7 @@ func (g *gameDelegate) Description() string {
 	return "A game type designed to test all of the stack animations in one place"
 }
 
-func (g *gameDelegate) DefaultNumPlayeres() int {
+func (g *gameDelegate) DefaultNumPlayers() int {
 	return 2
 }
 

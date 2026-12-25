@@ -37,9 +37,12 @@ type ImmutableStack interface {
 	//this will be the number of empty slots.
 	SlotsRemaining() int
 
-	//MaxSize returns the Maxium Size, if set, for default stacks. For sized
-	//stacks it will return the number of total current slots (filled and
-	//unfilled), which is equivalent to Len().
+	//MaxSize returns the Maxium Size, if set, for default stacks, or 0 if
+	//there is no limit. For sized stacks it will return the number of total
+	//current slots (filled and unfilled), which is equivalent to Len(). For a
+	//concatenated merged stack it is the sum of its parts' MaxSize, or 0 (no
+	//limit) if any part has no limit; for an overlapped one, the size its
+	//parts share.
 	MaxSize() int
 
 	//ImmutableComponentAt retrieves the component at the given index in the
@@ -333,6 +336,14 @@ type Stack interface {
 	//evaluating constraints a second time. See StackConstraint for the contract
 	//required of constraint functions.
 	//
+	//The simulation is only used when it is needed: when two or more components
+	//move into a stack that has constraints. A transfer of exactly one
+	//component (or into a stack with no constraints) is validated against the
+	//live state instead, so on that path the state a constraint is handed IS
+	//the live state. The no-change-on-error guarantee therefore relies there on
+	//constraints honoring their contract: one that breaks it by modifying its
+	//supplied state is modifying live state, and that is not rolled back.
+	//
 	//This will fail if other has fewer SlotsRemaining than this stack has
 	//components. All transferred components belong to the enclosing engine Move
 	//and animate together; this method does not create a Move or persistence
@@ -344,7 +355,10 @@ type Stack interface {
 	//first-to-last order, into successive next slots in other. It validates
 	//the complete ordered transfer before mutation. If it returns an error,
 	//it has not changed framework-owned state; on success it commits without
-	//evaluating constraints a second time.
+	//evaluating constraints a second time. As with MoveAllTo, a count of one
+	//is validated against the live state rather than a copy, so a constraint
+	//that breaks its contract by modifying its supplied state is modifying
+	//live state.
 	//
 	//All transferred components belong to the enclosing engine Move and animate
 	//together; this method does not create a Move or persistence boundary itself.
@@ -1271,7 +1285,10 @@ func (m *mergedStack) IDs() []string {
 				continue
 			}
 			for depth := 1; depth < len(m.stacks); depth++ {
-				if cachedIds[depth][i] != "" {
+				//A part resized since the overlap was built may be shorter
+				//than the first; Valid reports that, but reading it must
+				//not panic.
+				if i < len(cachedIds[depth]) && cachedIds[depth][i] != "" {
 					result[i] = cachedIds[depth][i]
 					break
 				}
@@ -1280,7 +1297,9 @@ func (m *mergedStack) IDs() []string {
 		return result
 	}
 
-	var result []string
+	//Not a nil slice, so an empty concatenation marshals as [] like every
+	//other stack, not null.
+	result := make([]string, 0, m.Len())
 
 	for _, ids := range cachedIds {
 		result = append(result, ids...)
@@ -2119,7 +2138,7 @@ func sortComponentsImpl(s Stack, less func(i, j ImmutableComponentInstance) bool
 	switch stack := s.(type) {
 	case *growableStack:
 		candidate := *stack
-		candidate.indexes = append([]int(nil), stack.indexes...)
+		candidate.indexes = append(make([]int, 0, len(stack.indexes)), stack.indexes...)
 		sort.Sort(&stackSorter{
 			stack: &candidate,
 			less:  less,
@@ -2131,7 +2150,7 @@ func sortComponentsImpl(s Stack, less func(i, j ImmutableComponentInstance) bool
 		stack.state().updateIndexForAllComponents(stack)
 	case *sizedStack:
 		candidate := *stack
-		candidate.indexes = append([]int(nil), stack.indexes...)
+		candidate.indexes = append(make([]int, 0, len(stack.indexes)), stack.indexes...)
 		sort.Sort(&stackSorter{
 			stack: &candidate,
 			less:  less,
@@ -2393,6 +2412,13 @@ func (m *mergedStack) MaxSize() int {
 	}
 	count := 0
 	for _, stack := range m.stacks {
+		//A MaxSize of 0 means "no limit" for a growable part, so it cannot be
+		//summed: a concatenation with any unbounded part is itself unbounded.
+		//SlotsRemaining, not MaxSize() == 0, is the test, because a sized
+		//part with no slots also has a MaxSize of 0 and is not unbounded.
+		if stack.SlotsRemaining() == math.MaxInt64 {
+			return 0
+		}
 		count += stack.MaxSize()
 	}
 	return count
@@ -2605,6 +2631,12 @@ func (s *sizedStack) ContractSize(newSize int) error {
 	}
 
 	s.size = newSize
+
+	//Removing an empty slot shifts every component to its right, so their
+	//entries in the state's component index are now stale.
+	if s.state() != nil {
+		s.state().updateIndexForAllComponents(s)
+	}
 
 	return nil
 

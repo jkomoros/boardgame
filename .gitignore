@@ -79,3 +79,10 @@ go.work.sum
 
 # Superpowers brainstorm session state
 .superpowers/
+
+# Build outputs and local bolt storage. These were once committed (~35 MB);
+# repository_hygiene_test.go rejects them coming back.
+/api/api
+/boardgame-util/boardgame-util
+/server-binary
+.database

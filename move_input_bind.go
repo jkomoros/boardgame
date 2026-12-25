@@ -3,6 +3,7 @@ package boardgame
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 
 	"github.com/jkomoros/boardgame/enum"
 )
@@ -29,7 +30,14 @@ func (g *Game) MoveWithInput(name string, input map[string]interface{}) (Move, e
 	for _, field := range fields {
 		allowed[field.Name] = field
 	}
+	//Check in name order, so which unaccepted field an error names does not
+	//depend on map iteration order.
+	inputNames := make([]string, 0, len(input))
 	for name := range input {
+		inputNames = append(inputNames, name)
+	}
+	sort.Strings(inputNames)
+	for _, name := range inputNames {
 		field, ok := allowed[name]
 		if !ok || (field.Disposition != MoveInputRequired && field.Disposition != MoveInputServerDefaulted) {
 			return nil, fmt.Errorf("move %q does not accept creator field %q", move.Info().Name(), name)

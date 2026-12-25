@@ -45,3 +45,24 @@ func TestCountAnyMatchesCountExactlyOne(t *testing.T) {
 		}
 	}
 }
+
+// TestCountersResolveNegativeMaxPerCall pins that CountAtMost and CountBetween
+// resolve a negative max against each call's length (GO-BUGS S11): they used to
+// assign it to the captured variable, so the first call's length stuck.
+func TestCountersResolveNegativeMaxPerCall(t *testing.T) {
+	counters := map[string]ValidCounter{
+		"CountAtMost(-1)":    CountAtMost(-1),
+		"CountBetween(0,-1)": CountBetween(0, -1),
+	}
+	for name, counter := range counters {
+		if err := counter(2, 2); err != nil {
+			t.Errorf("%s(2, 2) = %v, want nil", name, err)
+		}
+		if err := counter(4, 5); err != nil {
+			t.Errorf("%s(4, 5) after a call at length 2 = %v, want nil", name, err)
+		}
+		if err := counter(6, 5); err == nil {
+			t.Errorf("%s(6, 5) = nil, want an error", name)
+		}
+	}
+}

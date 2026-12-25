@@ -24,20 +24,16 @@ type gameDelegate struct {
 	base.GameDelegate
 }
 
-var memoizedDelegateName string
+// delegateName is this package's name, which NewGameManager requires Name()
+// to return. It is computed once, when the package is initialized, so that
+// managers created concurrently read it without racing.
+var delegateName = func() string {
+	pathPieces := strings.Split(reflect.TypeFor[gameDelegate]().PkgPath(), "/")
+	return pathPieces[len(pathPieces)-1]
+}()
 
 func (g *gameDelegate) Name() string {
-
-	//If our package name and delegate.Name() don't match, NewGameManager will
-	//fail with an error. Given they have to be the same, we might as well
-	//just ensure they are actually the same, via a one-time reflection.
-
-	if memoizedDelegateName == "" {
-		pkgPath := reflect.ValueOf(g).Elem().Type().PkgPath()
-		pathPieces := strings.Split(pkgPath, "/")
-		memoizedDelegateName = pathPieces[len(pathPieces)-1]
-	}
-	return memoizedDelegateName
+	return delegateName
 }
 
 func (g *gameDelegate) Description() string {
@@ -63,13 +59,20 @@ func (g *gameDelegate) DistributeComponentToStarterStack(state boardgame.Immutab
 
 func (g *gameDelegate) FinishSetUp(state boardgame.State) error {
 
-	game, _ := concreteStates(state)
+	game, players := concreteStates(state)
 
 	//Pick a player to start randomly.
 	startingPlayer := boardgame.PlayerIndex(state.Rand().Intn(len(state.PlayerStates())))
 
 	game.CurrentPlayer = startingPlayer
 	game.TargetScore = defaultTargetScore
+
+	//Start every player on a fresh turn. Otherwise DieCounted stays false,
+	//Count Die fires at once on the die's initial face (a 1, a bust), and
+	//the starting player loses their first turn.
+	for _, p := range players {
+		p.ResetForTurn()
+	}
 
 	return nil
 

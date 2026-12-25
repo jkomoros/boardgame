@@ -53,3 +53,16 @@ func TestSampleConfigs(t *testing.T) {
 	}
 
 }
+
+// TestRepositorySampleConfigMatchesSampleStarter keeps the checked-in
+// config.SAMPLE.json identical to what `boardgame-util config init sample`
+// generates, so the two can't drift apart again.
+func TestRepositorySampleConfigMatchesSampleStarter(t *testing.T) {
+	filename := filepath.Join("..", "..", "..", "config.SAMPLE.json")
+	golden, err := GetConfig(filename, "", false)
+	if err != nil {
+		t.Fatalf("load %s: %v", filename, err)
+	}
+	c := SampleStarterConfig(filename)
+	assert.For(t).ThatActual(c).Equals(golden).ThenDiffOnFail()
+}

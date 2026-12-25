@@ -1,7 +1,9 @@
 package boardgame
 
 import (
+	"bytes"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -186,5 +188,109 @@ func TestSeatingRendezvousKeysHaveOneDefinition(t *testing.T) {
 
 	if !sawDefinition {
 		t.Fatalf("no tracked file spells the rendezvous keys, not even %v. Either the definition moved (point this test at it) or the keys changed; leaving this unmatched would make the test pass without checking anything.", definitionFile)
+	}
+}
+
+/*
+TestNoBuildArtifactsAreTracked keeps compiled binaries, archives and bolt
+databases out of the repository. Until 2026-12 the tree carried ~35 MB of
+them (api/api, boardgame-util/boardgame-util, server-binary and two .database
+files), each committed by a stray `git add` after a local build or serve. It
+checks contents, not names, so a binary under any name is caught.
+*/
+func TestNoBuildArtifactsAreTracked(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git executable is unavailable")
+	}
+	out, err := exec.Command("git", "ls-files", "-z").Output()
+	if err != nil {
+		t.Fatalf("list tracked files: %v", err)
+	}
+	var forbidden []string
+	for _, path := range strings.Split(string(out), "\x00") {
+		if path == "" {
+			continue
+		}
+		header, err := readHeader(path, 32)
+		if err != nil {
+			//Deleted in the working tree, a submodule, or unreadable: not
+			//this test's business.
+			continue
+		}
+		if kind := buildArtifactKind(header); kind != "" {
+			forbidden = append(forbidden, path+" ("+kind+")")
+		}
+	}
+	if len(forbidden) > 0 {
+		t.Fatalf("build artifacts must not be tracked; git rm --cached them and add them to .gitignore:\n%s", strings.Join(forbidden, "\n"))
+	}
+}
+
+func readHeader(path string, n int) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() {
+		return nil, errors.New("not a regular file")
+	}
+	buf := make([]byte, n)
+	read, _ := io.ReadFull(f, buf)
+	return buf[:read], nil
+}
+
+// buildArtifactKind names the kind of build artifact header starts, or
+// returns "" if it is none.
+func buildArtifactKind(header []byte) string {
+	prefixes := []struct {
+		magic string
+		kind  string
+	}{
+		{"\x7fELF", "ELF executable"},
+		{"\xfe\xed\xfa\xce", "Mach-O executable"},
+		{"\xfe\xed\xfa\xcf", "Mach-O executable"},
+		{"\xce\xfa\xed\xfe", "Mach-O executable"},
+		{"\xcf\xfa\xed\xfe", "Mach-O executable"},
+		{"\xca\xfe\xba\xbe", "universal Mach-O executable"},
+		{"MZ", "Windows executable"},
+		{"!<arch>\n", "ar archive"},
+		{"PK\x03\x04", "zip archive"},
+		{"\x1f\x8b", "gzip archive"},
+	}
+	for _, p := range prefixes {
+		if bytes.HasPrefix(header, []byte(p.magic)) {
+			return p.kind
+		}
+	}
+	//bolt's meta page: a 16-byte page header, then its magic 0xED0CDAED,
+	//little-endian.
+	if len(header) >= 20 && bytes.Equal(header[16:20], []byte{0xed, 0xda, 0x0c, 0xed}) {
+		return "bolt database"
+	}
+	return ""
+}
+
+func TestBuildArtifactKind(t *testing.T) {
+	bolt := make([]byte, 32)
+	copy(bolt[16:], []byte{0xed, 0xda, 0x0c, 0xed})
+	tests := map[string]struct {
+		header []byte
+		want   bool
+	}{
+		"elf":        {[]byte("\x7fELF\x02\x01\x01"), true},
+		"mach-o":     {[]byte("\xcf\xfa\xed\xfe\x0c\x00\x00\x01"), true},
+		"ar":         {[]byte("!<arch>\ndebian"), true},
+		"bolt":       {bolt, true},
+		"go source":  {[]byte("package boardgame\n"), false},
+		"json":       {[]byte(`{"name": "x"}`), false},
+		"short text": {[]byte("M"), false},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := buildArtifactKind(test.header) != ""; got != test.want {
+				t.Fatalf("buildArtifactKind(%q) flagged = %v, want %v", test.header, got, test.want)
+			}
+		})
 	}
 }

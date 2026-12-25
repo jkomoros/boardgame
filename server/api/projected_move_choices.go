@@ -209,6 +209,7 @@ func evaluatePreparedMoveChoiceSet(
 		}); err != nil {
 			return nil, fmt.Errorf("bind candidate %q for move %q: %w", sourceValue.wire, schema.MoveName, err)
 		}
+		boardgame.ApplyProposerDefaults(move, state, actor)
 
 		budget.legalEvaluations++
 		// The count bound limits how many game-authored legality calls one

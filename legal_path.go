@@ -13,10 +13,8 @@ type legalPathKind int
 const (
 	// pathGame denotes a "game.X" path, resolved against the game state.
 	pathGame legalPathKind = iota
-	// pathPlayer denotes a "player.X" path, resolved against the current
-	// player, i.e. the player state at state.CurrentPlayerIndex(). See
-	// resolveLegalPath for how an invalid/Observer/Admin/AnyPlayerIndex
-	// current player is handled.
+	// pathPlayer denotes a "player.X" path, resolved against the move's
+	// player: the player the move is made for. See legalMovePlayerIndex.
 	pathPlayer
 	// pathProposer denotes a "proposer.X" path, resolved against the concrete
 	// player proposing the move. Unlike pathPlayer it does not depend on the
@@ -46,34 +44,110 @@ const (
 // parsedLegalPath is the result of successfully parsing a LegalPropPath: the
 // path's kind, the property name to look up within that kind's reader, and
 // (pathPlayersMoveField only) the move field naming which player to index.
+//
+// A component path (legal_component_path.go) additionally carries a
+// component selector and the property read from the selected component:
+// "game.Stack[selector].Prop" or "game.Board[move.Space][selector].Prop".
+// prop is still the owning stack (or board) property; component and
+// componentProp describe the one component hop.
 type parsedLegalPath struct {
 	kind            legalPathKind
 	prop            string
 	moveField       string
 	boardIndexField string
+	component       legalComponentSelector
+	componentProp   string
 }
 
-func parseLegalPropertyExpression(path, expression string) (string, string, error) {
+// readsMove reports whether resolving this path reads the move: a move.*
+// path, a players[move.F] owner, a [move.F] board index, or a [move.F]
+// component selector. Any such path is field-dependent.
+func (p parsedLegalPath) readsMove() bool {
+	return p.kind == pathMove || p.kind == pathPlayersMoveField || p.boardIndexField != "" || p.component.kind == legalSelectMoveField
+}
+
+// hasComponent reports whether this is a component path.
+func (p parsedLegalPath) hasComponent() bool {
+	return p.component.kind != legalSelectNone
+}
+
+// legalPropertyExpression is the parsed form of the part of a path after its
+// KIND: a property name, optionally followed by a board index, a component
+// selector and a component property.
+type legalPropertyExpression struct {
+	prop            string
+	boardIndexField string
+	component       legalComponentSelector
+	componentProp   string
+}
+
+// parseLegalPropertyExpression parses "Prop", "Board[move.F]",
+// "Stack[selector].Prop" or "Board[move.F][selector].Prop". The shape alone
+// decides what each bracket means: a single bracket with no suffix is a
+// board index (which yields a stack); a bracket followed by ".Prop" is a
+// component selector. A component is not a property type, so a component
+// selector must be followed by a property.
+func parseLegalPropertyExpression(path, expression string) (legalPropertyExpression, error) {
 	open := strings.Index(expression, "[")
 	if open == -1 {
 		if strings.Contains(expression, "]") {
-			return "", "", fmt.Errorf("boardgame: invalid legal path %q: unexpected closing bracket", path)
+			return legalPropertyExpression{}, fmt.Errorf("boardgame: invalid legal path %q: unexpected closing bracket", path)
 		}
-		return expression, "", nil
+		return legalPropertyExpression{prop: expression}, nil
 	}
-	if open == 0 || !strings.HasSuffix(expression, "]") || strings.Count(expression, "[") != 1 || strings.Count(expression, "]") != 1 {
-		return "", "", fmt.Errorf("boardgame: invalid legal path %q: expected Property[move.Field]", path)
+	if open == 0 {
+		return legalPropertyExpression{}, fmt.Errorf("boardgame: invalid legal path %q: expected Property[selector]", path)
 	}
-	selector := expression[open+1 : len(expression)-1]
-	field, ok := strings.CutPrefix(selector, "move.")
-	if !ok || field == "" || strings.ContainsAny(field, ".[]") {
-		return "", "", fmt.Errorf("boardgame: invalid legal path %q: board selector must be move.Field", path)
+	result := legalPropertyExpression{prop: expression[:open]}
+	rest := expression[open:]
+	var brackets []string
+	for strings.HasPrefix(rest, "[") {
+		closeIdx := strings.Index(rest, "]")
+		if closeIdx == -1 {
+			return legalPropertyExpression{}, fmt.Errorf("boardgame: invalid legal path %q: missing closing bracket", path)
+		}
+		content := rest[1:closeIdx]
+		if strings.Contains(content, "[") {
+			return legalPropertyExpression{}, fmt.Errorf("boardgame: invalid legal path %q: nested brackets", path)
+		}
+		brackets = append(brackets, content)
+		rest = rest[closeIdx+1:]
 	}
-	return expression[:open], field, nil
+	if rest != "" {
+		suffix, ok := strings.CutPrefix(rest, ".")
+		if !ok || suffix == "" || strings.ContainsAny(suffix, ".[]") {
+			return legalPropertyExpression{}, fmt.Errorf("boardgame: invalid legal path %q: expected .Property after a component selector (one component hop only)", path)
+		}
+		result.componentProp = suffix
+	}
+	boardField := func(content string) (string, error) {
+		field, ok := strings.CutPrefix(content, "move.")
+		if !ok || field == "" || strings.ContainsAny(field, ".[]") {
+			return "", fmt.Errorf("boardgame: invalid legal path %q: board selector must be move.Field", path)
+		}
+		return field, nil
+	}
+	var err error
+	switch {
+	case len(brackets) == 1 && result.componentProp == "":
+		result.boardIndexField, err = boardField(brackets[0])
+	case len(brackets) == 1:
+		result.component, err = parseLegalComponentSelector(path, brackets[0])
+	case len(brackets) == 2 && result.componentProp != "":
+		if result.boardIndexField, err = boardField(brackets[0]); err == nil {
+			result.component, err = parseLegalComponentSelector(path, brackets[1])
+		}
+	default:
+		err = fmt.Errorf("boardgame: invalid legal path %q: expected Board[move.Field], Stack[selector].Property, or Board[move.Field][selector].Property", path)
+	}
+	if err != nil {
+		return legalPropertyExpression{}, err
+	}
+	return result, nil
 }
 
 // legalPlayerIndexSource is the single internal algebra behind the public
-// legal.CurrentPlayer(), legal.Proposer(), and legal.PlayerFromMove helpers.
+// legal.Player(), legal.Proposer(), and legal.PlayerFromMove helpers.
 // The path grammar retains its stable wire spellings, but all three resolve
 // through resolveLegalPlayerReader below.
 type legalPlayerIndexSource int
@@ -85,7 +159,7 @@ const (
 )
 
 // parseLegalPath parses p according to the path grammar in spec §1 and §3:
-// "game.X", "player.X" (current player), "proposer.X", "players[*].X"
+// "game.X", "player.X" (the move's player), "proposer.X", "players[*].X"
 // (quantifier-only), "move.X", or "players[move.<Field>].<Prop>". The KIND segment is matched
 // literally and case-sensitively against exactly those spellings
 // ("players[0]" or any other concrete index is not valid grammar — only the
@@ -132,15 +206,18 @@ func parseLegalPath(p LegalPropPath) (parsedLegalPath, error) {
 		return parsedLegalPath{}, fmt.Errorf("boardgame: invalid legal path %q: unknown path kind %q (expected game, player, proposer, players[*], move, or players[move.Field])", s, kindStr)
 	}
 
-	base, boardIndexField, err := parseLegalPropertyExpression(s, prop)
+	expr, err := parseLegalPropertyExpression(s, prop)
 	if err != nil {
 		return parsedLegalPath{}, err
 	}
-	if kind == pathMove && boardIndexField != "" {
-		return parsedLegalPath{}, fmt.Errorf("boardgame: invalid legal path %q: indexed boards must be game or player state properties", s)
+	if kind == pathMove && (expr.boardIndexField != "" || expr.component.kind != legalSelectNone) {
+		return parsedLegalPath{}, fmt.Errorf("boardgame: invalid legal path %q: indexed boards and component selectors must be game or player state properties", s)
+	}
+	if kind == pathPlayersAll && expr.component.kind != legalSelectNone {
+		return parsedLegalPath{}, fmt.Errorf("boardgame: invalid legal path %q: component selectors are not supported on quantifier-only players[*] paths", s)
 	}
 
-	return parsedLegalPath{kind: kind, prop: base, boardIndexField: boardIndexField}, nil
+	return parsedLegalPath{kind: kind, prop: expr.prop, boardIndexField: expr.boardIndexField, component: expr.component, componentProp: expr.componentProp}, nil
 }
 
 // parsePlayersMoveFieldPath parses the "players[move.<Field>].<Prop>" shape
@@ -166,12 +243,12 @@ func parsePlayersMoveFieldPath(p LegalPropPath, s string) (parsedLegalPath, erro
 	if !ok || propExpression == "" {
 		return parsedLegalPath{}, fmt.Errorf("boardgame: invalid legal path %q: missing property name after players[move.%s]", s, field)
 	}
-	prop, boardIndexField, err := parseLegalPropertyExpression(s, propExpression)
+	expr, err := parseLegalPropertyExpression(s, propExpression)
 	if err != nil {
 		return parsedLegalPath{}, err
 	}
 
-	return parsedLegalPath{kind: pathPlayersMoveField, moveField: field, prop: prop, boardIndexField: boardIndexField}, nil
+	return parsedLegalPath{kind: pathPlayersMoveField, moveField: field, prop: expr.prop, boardIndexField: expr.boardIndexField, component: expr.component, componentProp: expr.componentProp}, nil
 }
 
 // validateLegalPath parses p and checks that its named property actually
@@ -246,9 +323,21 @@ func validateLegalPath(p LegalPropPath, exampleState ImmutableState, moveReader 
 	if err := validatePropOnReader(p, parsed.prop, reader); err != nil {
 		return err
 	}
-	if parsed.boardIndexField == "" {
-		return nil
+	if parsed.boardIndexField != "" {
+		if err := validateLegalBoardIndex(p, parsed, reader, moveReader); err != nil {
+			return err
+		}
 	}
+	if parsed.hasComponent() {
+		_, err := legalComponentPathType(p, parsed, exampleState, moveReader)
+		return err
+	}
+	return nil
+}
+
+// validateLegalBoardIndex validates the [move.Field] board index of parsed
+// against the owning reader and the move reader.
+func validateLegalBoardIndex(p LegalPropPath, parsed parsedLegalPath, reader PropertyReader, moveReader PropertyReader) error {
 	if reader.Props()[parsed.prop] != TypeBoard {
 		return fmt.Errorf("boardgame: legal path %q: property %q has PropertyType %v, expected TypeBoard before [move.%s]", p, parsed.prop, reader.Props()[parsed.prop], parsed.boardIndexField)
 	}
@@ -312,6 +401,12 @@ func validateLegalPathTypes(p LegalPropPath, allowed []PropertyType, exampleStat
 	if parsed.boardIndexField != "" {
 		actual = TypeStack
 	}
+	if parsed.hasComponent() {
+		actual, err = legalComponentPathType(p, parsed, exampleState, moveReader)
+		if err != nil {
+			return err
+		}
+	}
 	for _, expected := range allowed {
 		if actual == expected {
 			return nil
@@ -349,11 +444,9 @@ func validatePropOnReader(p LegalPropPath, propName string, reader PropertyReade
 // built on parseLegalPath, and a "kind.Property" spelling that boot
 // accepted can never surprise evaluation with a different parse.
 //
-// "player.X" paths resolve against state.ImmutableCurrentPlayer(), which
-// already guards CurrentPlayerIndex() against being out of bounds or one of
-// the special negative indices (ObserverPlayerIndex, AdminPlayerIndex,
-// AnyPlayerIndex): in every one of those cases it returns nil rather than
-// panicking, and this function turns that nil into an error. move may be
+// "player.X" paths resolve against the move's player (legalMovePlayerIndex):
+// the player the move is made for. An index that is not a concrete player
+// (ObserverPlayerIndex, out of bounds) is an error rather than a panic. move may be
 // nil for non-move paths; resolving a "move.X" path with a nil move is
 // itself an error. "players[*].X" paths are quantifier-only (spec §1) and
 // cannot be resolved to a single value here; resolving one is an error.
@@ -362,6 +455,18 @@ func resolveLegalPath(p LegalPropPath, state ImmutableState, move Move) (interfa
 }
 
 func resolveLegalPathForProposer(p LegalPropPath, state ImmutableState, move Move, proposer PlayerIndex) (interface{}, PropertyType, error) {
+	movePlayer := ObserverPlayerIndex
+	// Only "player.X" names the move's player; resolving it for any other
+	// path would call the delegate's CurrentPlayerIndex for nothing.
+	if parsed, err := parseLegalPath(p); err == nil && parsed.kind == pathPlayer && state != nil {
+		movePlayer, _ = legalMovePlayerIndex(state, move, proposer)
+	}
+	return resolveLegalPathForMovePlayer(p, state, move, proposer, movePlayer)
+}
+
+// resolveLegalPathForMovePlayer is resolveLegalPath with the move's player
+// (what "player.X" names) already resolved by the caller.
+func resolveLegalPathForMovePlayer(p LegalPropPath, state ImmutableState, move Move, proposer PlayerIndex, movePlayer PlayerIndex) (interface{}, PropertyType, error) {
 	parsed, err := parseLegalPath(p)
 	if err != nil {
 		return nil, TypeIllegal, err
@@ -375,7 +480,7 @@ func resolveLegalPathForProposer(p LegalPropPath, state ImmutableState, move Mov
 	case pathGame:
 		return resolveParsedLegalProp(p, parsed, state.ImmutableGameState().Reader(), move)
 	case pathPlayer:
-		reader, err := resolveLegalPlayerReader(p, legalPlayerFromCurrent, "", state, move, proposer)
+		reader, err := resolveLegalPlayerReader(p, legalPlayerFromCurrent, "", state, move, movePlayer)
 		if err != nil {
 			return nil, TypeIllegal, err
 		}
@@ -405,54 +510,140 @@ func resolveLegalPathForProposer(p LegalPropPath, state ImmutableState, move Mov
 }
 
 func resolveParsedLegalProp(path LegalPropPath, parsed parsedLegalPath, reader PropertyReader, move Move) (interface{}, PropertyType, error) {
-	if parsed.boardIndexField == "" {
+	if parsed.boardIndexField == "" && !parsed.hasComponent() {
 		return resolveProp(path, parsed.prop, reader)
 	}
+	var stack ImmutableStack
+	if parsed.boardIndexField != "" {
+		space, err := resolveLegalBoardSpace(path, parsed, reader, move)
+		if err != nil {
+			return nil, TypeIllegal, err
+		}
+		stack = space
+	} else {
+		val, propType, err := resolveProp(path, parsed.prop, reader)
+		if err != nil {
+			return nil, TypeIllegal, err
+		}
+		if propType != TypeStack {
+			return nil, TypeIllegal, fmt.Errorf("boardgame: legal path %q: property %q has PropertyType %v, expected TypeStack before a component selector", path, parsed.prop, propType)
+		}
+		stack, _ = val.(ImmutableStack)
+	}
+	if !parsed.hasComponent() {
+		return stack, TypeStack, nil
+	}
+	return resolveLegalComponentProp(path, parsed, stack, move)
+}
+
+// resolveLegalBoardSpace resolves the board space named by parsed's
+// [move.Field] board index.
+func resolveLegalBoardSpace(path LegalPropPath, parsed parsedLegalPath, reader PropertyReader, move Move) (ImmutableStack, error) {
 	if move == nil {
-		return nil, TypeIllegal, fmt.Errorf("boardgame: legal path %q: indexed board requires a move", path)
+		return nil, fmt.Errorf("boardgame: legal path %q: indexed board requires a move", path)
 	}
 	board, err := reader.ImmutableBoardProp(parsed.prop)
 	if err != nil || board == nil {
-		return nil, TypeIllegal, fmt.Errorf("boardgame: legal path %q: board property %q was unavailable: %v", path, parsed.prop, err)
+		return nil, fmt.Errorf("boardgame: legal path %q: board property %q was unavailable: %v", path, parsed.prop, err)
 	}
 	moveReader := move.Reader()
 	selectorType, ok := moveReader.Props()[parsed.boardIndexField]
 	if !ok {
-		return nil, TypeIllegal, fmt.Errorf("boardgame: legal path %q: move field %q does not exist", path, parsed.boardIndexField)
+		return nil, fmt.Errorf("boardgame: legal path %q: move field %q does not exist", path, parsed.boardIndexField)
 	}
 	var stack ImmutableStack
 	switch selectorType {
 	case TypeInt:
 		index, err := moveReader.IntProp(parsed.boardIndexField)
 		if err != nil {
-			return nil, TypeIllegal, fmt.Errorf("boardgame: legal path %q: could not read move field %q: %w", path, parsed.boardIndexField, err)
+			return nil, fmt.Errorf("boardgame: legal path %q: could not read move field %q: %w", path, parsed.boardIndexField, err)
 		}
 		stack = board.ImmutableSpaceAt(index)
 	case TypeEnum:
 		value, err := moveReader.ImmutableEnumProp(parsed.boardIndexField)
 		if err != nil || value == nil {
-			return nil, TypeIllegal, fmt.Errorf("boardgame: legal path %q: could not read enum move field %q: %v", path, parsed.boardIndexField, err)
+			return nil, fmt.Errorf("boardgame: legal path %q: could not read enum move field %q: %v", path, parsed.boardIndexField, err)
 		}
 		if board.Enum() == nil || board.Enum() != value.Enum() {
-			return nil, TypeIllegal, fmt.Errorf("boardgame: legal path %q: enum move field %q does not match board enum", path, parsed.boardIndexField)
+			return nil, fmt.Errorf("boardgame: legal path %q: enum move field %q does not match board enum", path, parsed.boardIndexField)
 		}
 		stack = board.ImmutableSpaceAtKey(value.Value())
 	default:
-		return nil, TypeIllegal, fmt.Errorf("boardgame: legal path %q: move field %q has PropertyType %v, expected TypeInt or TypeEnum", path, parsed.boardIndexField, selectorType)
+		return nil, fmt.Errorf("boardgame: legal path %q: move field %q has PropertyType %v, expected TypeInt or TypeEnum", path, parsed.boardIndexField, selectorType)
 	}
 	if stack == nil {
-		return nil, TypeIllegal, fmt.Errorf("boardgame: legal path %q: board selector %q was out of range", path, parsed.boardIndexField)
+		return nil, fmt.Errorf("boardgame: legal path %q: board selector %q was out of range", path, parsed.boardIndexField)
 	}
-	return stack, TypeStack, nil
+	return stack, nil
 }
 
-func resolveLegalPlayerReader(path LegalPropPath, source legalPlayerIndexSource, moveField string, state ImmutableState, move Move, proposer PlayerIndex) (PropertyReader, error) {
+// LegalOnBehalfOfer is implemented by framework move types that name the
+// player they are made for (moves.CurrentPlayer and moves.AnyPlayer, via
+// their TargetPlayerIndex) and whose contributed preconditions require that
+// player to match the proposer. Game authors do not implement it: embedding
+// one of those types is enough.
+//
+// For such a move, "player.X" names that player rather than the game's
+// current player: the proposer, or, when an admin proposes on the player's
+// behalf, LegalOnBehalfOf(). The returned index may be a non-concrete
+// sentinel; resolution then fails closed.
+type LegalOnBehalfOfer interface {
+	LegalOnBehalfOf() PlayerIndex
+}
+
+// legalPlayerIndexIsWildcard reports whether index is one of the
+// PlayerIndex sentinels PlayerIndex.Equivalent treats as matching every
+// concrete player.
+func legalPlayerIndexIsWildcard(index PlayerIndex) bool {
+	return index == AnyPlayerIndex || index == AdminPlayerIndex
+}
+
+// legalMovePlayerIndex resolves "the move's player": the player the move is
+// made for, which is what "player.X" paths and legal.Player() name.
+//
+//   - A move that names its own player (LegalOnBehalfOfer: moves.CurrentPlayer,
+//     moves.AnyPlayer) is that player's move in every phase: the proposer
+//     when it is a concrete player, and for an AdminPlayerIndex proposer the
+//     player the admin acts on behalf of. The current player is never
+//     consulted, so an AnyPlayer move made out of turn, or during an
+//     ObserverPlayerIndex gathering phase, still reads its own player. For a
+//     moves.CurrentPlayer move the contributed proposerIsCurrentPlayer check
+//     has already required that player to be the current player, so the
+//     answer is unchanged wherever that check passes.
+//   - Any other move (moves.Default, fix-ups) is the current player's: the
+//     game's current player when concrete, or, when the current player is a
+//     wildcard (AnyPlayerIndex during simultaneous play, or
+//     AdminPlayerIndex), the proposer.
+//
+// Whatever remains may be a non-concrete index (an Observer proposer, an
+// ObserverPlayerIndex current player for a move with no player of its own,
+// an admin with nobody to act for), which the caller turns into an error and
+// the predicate into a fail-closed Unknown. fromMove reports that the index
+// came from the move's on-behalf field, i.e. that the result depends on a
+// move field.
+func legalMovePlayerIndex(state ImmutableState, move Move, proposer PlayerIndex) (index PlayerIndex, fromMove bool) {
+	if onBehalf, ok := move.(LegalOnBehalfOfer); ok {
+		if proposer == AdminPlayerIndex {
+			return onBehalf.LegalOnBehalfOf(), true
+		}
+		return proposer, false
+	}
+	index = state.CurrentPlayerIndex()
+	if legalPlayerIndexIsWildcard(index) {
+		return proposer, false
+	}
+	return index, false
+}
+
+// resolveLegalPlayerReader returns the player state reader source names.
+// selected is the already-resolved index for the two non-field sources: the
+// move's player (legalMovePlayerIndex) for legalPlayerFromCurrent, and the
+// proposer for legalPlayerFromProposer.
+func resolveLegalPlayerReader(path LegalPropPath, source legalPlayerIndexSource, moveField string, state ImmutableState, move Move, selected PlayerIndex) (PropertyReader, error) {
 	var index PlayerIndex
 	switch source {
-	case legalPlayerFromCurrent:
-		index = state.CurrentPlayerIndex()
-	case legalPlayerFromProposer:
-		index = proposer
+	case legalPlayerFromCurrent, legalPlayerFromProposer:
+		index = selected
 	case legalPlayerFromMoveField:
 		if move == nil {
 			return nil, fmt.Errorf("boardgame: legal path %q: is a players[move.*] path but no move was provided to resolve against", path)
@@ -491,7 +682,18 @@ func resolveLegalPlayerReader(path LegalPropPath, source legalPlayerIndexSource,
 // by package legal's catalog (or a game's own LegalPredicateConstructor),
 // should call c.ResolvePath rather than hand-rolling its own "kind.Property"
 // parsing.
+//
+// While the engine evaluates a predicate (evalLegalPredicate), ResolvePath
+// is scoped to that predicate's declared Reads: resolving any other path
+// returns an error and makes the predicate's verdict a fail-closed
+// LegalUnknown, whatever Evaluate returns afterwards (legal_reads.go).
 func (c LegalContext) ResolvePath(p LegalPropPath) (interface{}, PropertyType, error) {
+	if err := c.reads.check(p); err != nil {
+		return nil, TypeIllegal, err
+	}
+	if c.movePlayerResolved {
+		return resolveLegalPathForMovePlayer(p, c.State, c.Move, c.ProposerPlayerIndex, c.movePlayer)
+	}
 	return resolveLegalPathForProposer(p, c.State, c.Move, c.ProposerPlayerIndex)
 }
 

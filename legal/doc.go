@@ -91,8 +91,10 @@ that doesn't exist:
 
  3. **No user arithmetic, loops, or lambdas in serialized form, ever.** If a
     check needs computation beyond a relation or a short hand-written branch
-    — summing a hand's value, walking a graph, or reading dynamic component
-    state — it does not belong in the catalog. Push the
+    — summing a hand's value, walking a graph, or looping over a stack's
+    components — it does not belong in the catalog. (Reading ONE selected
+    component's value is not computation; it is a path — see "Component
+    paths" below.) Push the
     computation into a computed state property that a relation predicate can
     then read, or use the escape hatch (LegalCustom, below). This rule is
     what keeps the catalog conformance-corpus-checkable and, eventually,
@@ -109,8 +111,51 @@ each invert one specific relation, covering the common single-property
 negation without a general wrapper. A disjunction-of-conjunctions shape
 ((A∧B)∨(C∧D)) still has no expression (no nested `any`, no `all`) and stays
 LegalCustom. Framework move types whose semantics are inherently negated or
-conditional (ApplyUntil and its subclasses, RoundRobin) stay opaque rather
-than bending this rule.
+conditional (ApplyUntil and its subclasses, RoundRobin) contribute their own
+check as one named framework check (below) rather than bending this rule.
+
+# Component paths
+
+A path can step into one selected component of a stack and read a property
+of it:
+
+	game.Spaces[move.TokenIndexToMove].Crowned
+	players[move.TargetPlayerIndex].Species[move.TargetSpecies].Population
+	game.VisibleCards[first].Type
+	game.VisibleCards[occupied:1].Type
+	game.Board[move.Space][first].Owner
+
+The bracket is a component selector: [move.Field] (the slot an int field
+indexes, or an enum field keys), [first] (the first occupied slot), or
+[occupied:N] (the N-th occupied slot, zero based, skipping holes). Build them
+with the same sealed selectors the ComponentProp* predicates take —
+MoveIndex, FirstOccupied, OccupiedOrdinal — and their Prop method:
+
+	species := legal.MoveIndex("players[move.TargetPlayerIndex].Species", "move.TargetSpecies")
+	legal.PropCompare(species.Prop("Population"), legal.OpLessThan, maxPopulation)
+	legal.ComponentPresentAt(species.Prop("Traits"), "move.TargetTraitCard")
+
+The property may live in the component's static Values() or in its
+DynamicComponentValues; you do not say which. NewGameManager checks, for
+every deck the stack can hold, that exactly one of the two defines it on
+every component with one PropertyType (a name in both is an ambiguity
+error), and the resolved type feeds the predicate's normal type contract —
+so PropCompare over a dynamic stack is a boot error, while StackCount or
+ComponentPresentAt over that same stack just works. Every predicate that
+reads a path accepts component paths; there is no separate "dynamic" family.
+
+An empty selected slot (or an out-of-range [move.Field]) evaluates to
+Unknown, which fails closed. Put a ComponentPresentAt or StackNotEmpty check
+earlier in the plan when the move needs its own message for that case.
+
+Evaluability is judged per hop. The stack must be PolicyVisible to the
+viewer (selecting a component needs its identity and values); a static
+property is then visible; a dynamic property must additionally survive the
+read's facet under the deck's own DynamicComponentValues policy — the same
+rule sanitization applies, where dynamic values are hidden unless their
+component sits in a visible stack. A [move.Field] selector makes the path
+field-dependent; [first] and [occupied:N] do not. Only one component hop is
+supported: "Species[move.S].Traits[move.T].Trait" is a parse error.
 
 # The escape hatch
 
@@ -124,8 +169,9 @@ CustomLegaler is an optional interface a move type may implement:
 	    LegalCustom(state boardgame.ImmutableState, proposer boardgame.PlayerIndex) error
 	}
 
-It runs last in the plan, always, after every declarative check has passed.
-It is never cached, has no serialized form, and a client sees its verdict as
+It runs last in the plan, always, after every declarative check has passed
+-- in the full ledger too, which reports it "not evaluated" after an earlier
+failure rather than running it. It is never cached, has no serialized form, and a client sees its verdict as
 "unknown" — the honest answer, since only the server can evaluate arbitrary
 Go. Return legal.Errorf(templateKey, bindings) to keep the failure
 structured (template key + bindings, renderable and greppable exactly like a
@@ -135,6 +181,19 @@ base into declarative legality; a custom-only move needs no constructor marker.
 LegalCustom combined with a wholesale Legal() override on the
 same type is a boot error too: the override would orphan both the declared
 plan and the residue.
+
+Framework base types use the same escape hatch for their own checks. A base
+whose Legal() calls back into game Go (FinishTurn's TurnDone, ApplyUntil's
+ConditionMet, DealCountComponents' TargetCount, the seat moves' delegate
+calls, ...) contributes that check as a named framework check
+(moves.PreconditionFinishTurn, moves.PreconditionApplyUntil, ...): LegalCustom
+with a name and a position in its contribution, opaque and server-only like
+LegalCustom, never memoized, rendered with the base's own error text, and in
+the ledger reported "not evaluated" after an earlier failure. A framework
+check can be MOVED -- suppress it and list moves.FrameworkPrecondition(name)
+where you want it in WithLegalPreconditions -- but never removed: suppressing
+it without re-authoring it, or authoring one your move does not contribute,
+is a boot error.
 
 WithoutLegalPrecondition(name moves.PreconditionName) suppresses one *contributed* check by its
 stable name (moves.Default/CurrentPlayer's own, never a game-authored one):
@@ -259,25 +318,44 @@ which is still a genuine relation over one path (a space index), so it
 becomes a small, named, serializable game-registered predicate rather than
 LegalCustom residue.
 
-Two hard requirements on a game-registered Evaluate, and the consequences of
-breaking them:
+Write the common case without declaring Reads at all: take the paths your
+predicate reads as Args, leave Reads unset, and resolve them with the typed
+resolvers — legal.ResolveInt, ResolveBool, ResolvePlayerIndex, ResolveEnum,
+and ResolveStack — or ctx.ResolvePath for any other type. Each typed
+resolver returns an error for a wrong type or (enum, stack) a nil value, so
+Evaluate needs no casts. The engine derives one FacetValues read per path-shaped arg
+(literals such as "3" or ">=" are skipped), so `move.*` and
+`players[move.*]` args make the predicate field-dependent automatically.
+checkers' spaceIsBlack is written exactly this way. Declare Reads explicitly
+only to read a path that is not an arg, or to claim a narrower facet.
 
-Declared Reads must cover every path Evaluate touches — over-approximate,
-never under-approximate. Reads is an honor system (a Go closure cannot be
-introspected), and the failure mode of UNDER-declaring a move.* (or
-players[move.*]) read is much worse than a client-side evaluability skew:
-plan assembly sorts a predicate with no declared move reads into the
-field-independent bucket, whose verdict is memoized keyed on (move type,
-state version, proposer) — WITHOUT the move's field values — so the SERVER
-ITSELF serves a stale verdict when only the move's fields change. The boot
-gauntlet smoke-probes the common shape of this bug: each field-independent
-game-registered predicate is evaluated once against the example state with a
-sentinel move whose property reader panics on any access, and touching the
-move's properties is a boot error naming the move and the predicate. Do not
-lean on the probe, though — it cannot see a move read that is conditional on
-state the example state doesn't exhibit, or one made through a concrete type
-assertion on ctx.Move rather than ctx.ResolvePath/ctx.Move.Reader(), so an
-honest Reads declaration remains YOUR responsibility.
+Declared or derived, Reads is ENFORCED, not trusted — the same rules apply to
+every catalog predicate:
+
+  - A predicate whose Reads include no move-dependent path (`move.X`,
+    `players[move.F].X`, or a `[move.F]` board selector) is evaluated with
+    ctx.Move == nil. Its verdict is memoized per (move type, state version,
+    proposer), and withholding the move makes that key cover every input the
+    predicate can see, so the memo cannot serve one move's verdict for
+    another. Reading a withheld move — unconditionally, behind a condition,
+    or through a type assertion on ctx.Move — yields a fail-closed Unknown
+    (or, for a comma-ok assertion, whatever your code does with a nil move),
+    identically in tests and in production.
+  - ctx.ResolvePath resolves only declared paths. Any other path returns an
+    error, and the predicate's verdict becomes Unknown with a Reason naming
+    the predicate and the path, even if Evaluate ignores the error.
+
+The boot gauntlet also evaluates every game-registered predicate once against
+the example state under these rules and reports an unconditional violation as
+a boot error naming the move, the predicate, and the path. That probe only
+diagnoses violations early; runtime enforcement is what keeps them safe, so a
+violation the example state never triggers still cannot produce a stale
+verdict. Use legal.Evaluate(pred, ctx) to unit-test a predicate under the
+same enforcement (calling pred.Evaluate directly skips it). Prefer the
+typed resolvers and ctx.ResolvePath over ctx.Move: they are the surface
+enforcement can scope.
+
+Evaluate must also be a pure function of its Context — see below.
 
 For every declared read whose evaluator expects a particular property shape,
 also declare RequiredReadTypes. NewGameManager then rejects a property that
@@ -340,16 +418,21 @@ StackEmpty/StackNotEmpty, PropEquals/PropNotEquals, the
 players[move.<Field>].<Prop> path kind, and PlayerBoolIs/ComponentAbsentAt,
 respectively — and widened the composition seam. What's left, honestly:
 
-  - **Current player and proposer are deliberately distinct.** `player.X`
-    resolves against CurrentPlayerIndex; `proposer.X` resolves against the
-    concrete proposing player and therefore works during simultaneous play.
-    Prefer CurrentPlayer(), Proposer(), or PlayerFromMove("Field") rather
-    than assembling behavior paths by hand. Proposer-read client
-    evaluability is conservative across every player because the public
-    evaluability API receives a viewer, not a trusted proposer. These helpers
-    return a typed PlayerSelector backed by one internal player-index-source
-    resolver. Semantic behavior conditions on Proposer carry explicit admin
-    bypass policy; Observer and Any are never valid actors.
+  - **`player.X` is the player the move is made for.** For a move built on
+    moves.CurrentPlayer or moves.AnyPlayer (boardgame.LegalOnBehalfOfer), it
+    is the proposer, or the TargetPlayerIndex an admin acts for, in every
+    phase; CurrentPlayer's contributed turn check still requires that player
+    to be the current one. For any other move it is the game's current
+    player, or the proposer while the current player is the AnyPlayerIndex
+    wildcard. Player() is the selector; CurrentPlayer() is its deprecated
+    alias. See design spec 2026-11-22-legality-actor-paths. What remains:
+    a plain moves.Default move made out of turn names its player with
+    PlayerFromMove("Field") plus ProposerIsPlayerFromMove. `proposer.X`
+    (Proposer()) has no on-behalf form, so its semantic helpers exempt admin
+    (AdminBypass). When `player.X` names the proposer rather than the current
+    player (simultaneous play, AnyPlayer moves), client evaluability is
+    conservative across every player, like `proposer.X`, because
+    evaluability receives a viewer, not a trusted proposer.
   - **AllActivePlayers' inner leaf only accepts int/bool-typed properties.**
     PlayerBool/PlayerBoolIs, player-path PropAtLeast/PropCompare, or an Any
     of those — never an enum- or PlayerIndex-typed property, even though
@@ -362,35 +445,35 @@ respectively — and widened the composition seam. What's left, honestly:
     negation; there is still no general `not` wrapper and no `all`
     compositor, so a disjunction-of-conjunctions shape ((A∧B)∨(C∧D)) has no
     expression and stays LegalCustom.
-  - **DynamicComponentValues have no path grammar equivalent.** A check
-    reading a component's per-game dynamic values (as opposed to its static
-    chest-defined Values()) — a card's current face-up type, a species'
-    population counter — always needs LegalCustom. Across every game
-    surveyed so far, this is the single most common reason a real move
-    stays partially opaque.
-  - **Static component-value access is deliberately sealed.**
-    ComponentPropEquals/ComponentPropNotEquals compare one chest-defined
-    string or enum field with a literal; ComponentPropsEqual/
-    ComponentPropsNotEqual compare the same field on two components. A
-    ComponentSelector can only name FirstOccupied, a zero-based
-    OccupiedOrdinal, or an int-valued MoveIndex. Manager construction checks
-    the stack path, selector field, and field type against every component in
-    the deck. These predicates declare FacetValues and remain
-    ClientEvaluable=false until a TypeScript evaluator implements the same
-    closed selector semantics.
-  - **The composition seam is moves.CurrentPlayer, moves.Default,
-    moves.DrawToPlayer, moves.FixUp, moves.FixUpMulti,
-    moves.MoveComponentToSlot, moves.RecordCurrentPlayerChoice and
-    moves.StartPhase.** None of them declares
-    a Legal() override of its own (a source-parse test enforces this
-    invariant, so a future override is a boot-red test forcing a conscious
-    seam decision). Every other framework move type in package moves —
-    DealCountComponents, FinishTurn, RoundRobin, and the rest — is opaque:
-    it does not implement the contribution interface, so a move embedding
-    one of them and declaring WithLegalPreconditions fails at boot, naming the
-    unsupported base type. FinishTurn/DealCountComponents specifically stay
-    blocked because a partial contribution could desync the ledger;
-    round-robin/progression-aware predicates are future work.
+  - **Component paths take one hop, and relations compare a path with a
+    literal.** Static and dynamic component values are now ordinary paths
+    (see "Component paths" above), so a species' population cap or a
+    token's dynamic Crowned flag is declarative. What still needs
+    LegalCustom: a second hop into a component nested in another
+    component's dynamic stack; any loop over a stack's components
+    ("no existing trait duplicates this one"); and comparing two paths with
+    each other, which has no general relation yet. ComponentPropsEqual/
+    ComponentPropsNotEqual remain the two-component case for static string
+    or enum fields, and ComponentPropEqualsCurrentPlayer the
+    component-vs-player case. ComponentPropEquals/ComponentPropNotEquals
+    are the same check as PropEquals/PropNotEquals over selector.Prop(field)
+    for enum fields. They are kept for their wire names and {prop} binding,
+    and they remain static-only, string-capable, and ClientEvaluable=false.
+    PropEquals has no string arm.
+  - **Every framework base type composes, but most framework checks stay
+    server-only.** Any move type in package moves can be embedded by an
+    opted-in move: each contributes its own legality, cataloged where a
+    relation fits and otherwise as a named, opaque framework check (see the
+    escape hatch above). The opaque ones are mostly fix-ups, which are never
+    rendered as forms. The player-facing exception is moves.AnyPlayer: its
+    checks are the catalog atoms proposerIsPlayerFromMove and (in a seated
+    game) playerBoolAt on SeatFilled, so a client can evaluate them; its
+    unset TargetPlayerIndex is filled in from the proposer at propose time
+    (boardgame.ProposerDefaulter), never inside Legal(). AdminPlayer and
+    Select* add opaque checks on top of it. A Legal() override must
+    super-call the framework move it embeds, not a further ancestor: boot
+    fails naming the skipped check, since opting in would otherwise add a
+    check the frozen chain skipped.
   - **MayMoveTo takes one source index; MayMoveToSlot takes distinct source
     and destination fields.** Use MayMoveToSameSlot for mirrored layouts.
   - **An unknown enum value name (PropEquals/PropNotEquals) is a
@@ -401,6 +484,14 @@ respectively — and widened the composition seam. What's left, honestly:
     needs either a wider constructor signature (example state reachable at
     construction) or a dedicated boot-validation hook, neither of which
     exists yet.
+  - **Raw ctx.State reads are not scoped.** Enforcement covers the move
+    (withheld unless declared) and ctx.ResolvePath (declared paths only). A
+    predicate that reads ctx.State directly — as inPhase and the
+    AllActivePlayers quantifier do — can still under-declare a STATE read.
+    That cannot make a memoized verdict stale (the state version is in the
+    memo key), but it can make Reads under-report what a client would need.
+    Game-registered predicates are ClientEvaluable=false, so no client relies
+    on those reads today.
   - **Memoization does not reorder checks.** Field-independent verdicts are
     cached per predicate, but the evaluator and ledger always traverse the
     contributed/authored declaration order. A later state-only check can

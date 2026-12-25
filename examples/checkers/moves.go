@@ -117,7 +117,16 @@ func (m *movePlaceToken) LegalCustom(state boardgame.ImmutableState, proposer bo
 
 	game := state.ImmutableGameState().(*gameState)
 
+	//The full legality ledger runs LegalCustom even after the StackNotEmpty
+	//precondition failed, so guard against there being no token to place.
 	first := game.UnusedTokens.ImmutableFirst()
+	if first == nil {
+		return errors.New("There are no tokens left to place")
+	}
+
+	if m.TargetIndex.Value().Int() < 0 {
+		return errors.New("No space to place the token was chosen")
+	}
 
 	if err := first.MayMoveToSlot(game.Spaces, m.TargetIndex.Value().Int()); err != nil {
 		return err
@@ -250,30 +259,36 @@ func (m *moveMoveToken) Apply(state boardgame.State) error {
 		return errors.New("Couldn't get indexes for finish space")
 	}
 
-	middleIndexes := []int{
-		finishIndexes[0] - startIndexes[0],
-		finishIndexes[1] - startIndexes[1],
-	}
-
-	middleSpace := spacesEnum.RangeToValue(middleIndexes...)
-
-	if middleSpace == enum.IllegalValue {
-		return errors.New("Invalid result from range to value")
-	}
-
-	c := g.Spaces.ComponentAtKey(middleSpace)
-
 	tokenCaptured := false
 
-	if c != nil {
+	//Only a jump (two rows away) passes over a space; a single diagonal step
+	//captures nothing.
+	if rowDiff := finishIndexes[0] - startIndexes[0]; rowDiff == 2 || rowDiff == -2 {
 
-		tokenValues := c.Values().(*token)
+		middleIndexes := []int{
+			(startIndexes[0] + finishIndexes[0]) / 2,
+			(startIndexes[1] + finishIndexes[1]) / 2,
+		}
 
-		if !tokenValues.Color.Equals(p.Color) {
-			tokenCaptured = true
-			if err := g.Spaces.ComponentAtKey(middleSpace).MoveToLastSlot(p.CapturedTokens); err != nil {
-				return errors.New("Couldn't capture token: " + err.Error())
+		middleSpace := spacesEnum.RangeToValue(middleIndexes...)
+
+		if middleSpace == enum.IllegalValue {
+			return errors.New("Invalid result from range to value")
+		}
+
+		c := g.Spaces.ComponentAtKey(middleSpace)
+
+		if c != nil {
+
+			tokenValues := c.Values().(*token)
+
+			if !tokenValues.Color.Equals(p.Color) {
+				tokenCaptured = true
+				if err := g.Spaces.ComponentAtKey(middleSpace).MoveToLastSlot(p.CapturedTokens); err != nil {
+					return errors.New("Couldn't capture token: " + err.Error())
+				}
 			}
+
 		}
 
 	}

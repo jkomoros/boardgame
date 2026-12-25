@@ -17,6 +17,16 @@ import (
 // Returns the value as a string (via fmt.Sprintf) and true if found, or
 // ("", false) if the property doesn't exist on this component.
 func resolvePropValue(c boardgame.ImmutableComponentInstance, propPath string) (string, bool) {
+	v, ok := resolvePropRaw(c, propPath)
+	if !ok {
+		return "", false
+	}
+	return fmt.Sprintf("%v", v), true
+}
+
+// resolvePropRaw is resolvePropValue without the stringification: it returns
+// the property's value as the reader's generic Prop() reports it.
+func resolvePropRaw(c boardgame.ImmutableComponentInstance, propPath string) (interface{}, bool) {
 	prefix, propName := splitPropPath(propPath)
 
 	switch prefix {
@@ -44,36 +54,36 @@ func splitPropPath(propPath string) (prefix, name string) {
 	return "", propPath
 }
 
-func readPropFromValues(c boardgame.ImmutableComponentInstance, propName string) (string, bool) {
+func readPropFromValues(c boardgame.ImmutableComponentInstance, propName string) (interface{}, bool) {
 	vals := c.Values()
 	if vals == nil {
-		return "", false
+		return nil, false
 	}
 	reader := vals.Reader()
 	if reader == nil {
-		return "", false
+		return nil, false
 	}
 	v, err := reader.Prop(propName)
 	if err != nil {
-		return "", false
+		return nil, false
 	}
-	return fmt.Sprintf("%v", v), true
+	return v, true
 }
 
-func readPropFromDynamic(c boardgame.ImmutableComponentInstance, propName string) (string, bool) {
+func readPropFromDynamic(c boardgame.ImmutableComponentInstance, propName string) (interface{}, bool) {
 	dyn := c.ImmutableDynamicValues()
 	if dyn == nil {
-		return "", false
+		return nil, false
 	}
 	reader := dyn.Reader()
 	if reader == nil {
-		return "", false
+		return nil, false
 	}
 	v, err := reader.Prop(propName)
 	if err != nil {
-		return "", false
+		return nil, false
 	}
-	return fmt.Sprintf("%v", v), true
+	return v, true
 }
 
 // validatePropPath checks at construction time that the given propPath refers
@@ -118,47 +128,62 @@ func validatePropPath(propPath string, chest *boardgame.ComponentChest) error {
 // deckHasComponentProp returns true if the deck has at least one component
 // whose Values() reader exposes the named property.
 func deckHasComponentProp(deck *boardgame.Deck, propName string) bool {
+	return deckComponentPropReader(deck, propName) != nil
+}
+
+// deckComponentPropReader returns the Values() reader of the deck's first
+// component if it exposes the named property, or nil.
+func deckComponentPropReader(deck *boardgame.Deck, propName string) boardgame.PropertyReader {
 	components := deck.Components()
 	if len(components) == 0 {
-		return false
+		return nil
 	}
 	c := components[0]
 	if c == nil {
-		return false
+		return nil
 	}
 	vals := c.Values()
 	if vals == nil {
-		return false
+		return nil
 	}
 	reader := vals.Reader()
 	if reader == nil {
-		return false
+		return nil
 	}
-	props := reader.Props()
-	_, exists := props[propName]
-	return exists
+	if _, exists := reader.Props()[propName]; !exists {
+		return nil
+	}
+	return reader
 }
 
 // deckHasDynamicProp returns true if the deck's DynamicComponentValues (as
 // provided by the game delegate) exposes the named property.
 func deckHasDynamicProp(deck *boardgame.Deck, propName string, chest *boardgame.ComponentChest) bool {
+	return deckDynamicPropReader(deck, propName, chest) != nil
+}
+
+// deckDynamicPropReader returns the reader of the deck's
+// DynamicComponentValues (as provided by the game delegate) if it exposes the
+// named property, or nil.
+func deckDynamicPropReader(deck *boardgame.Deck, propName string, chest *boardgame.ComponentChest) boardgame.PropertyReader {
 	manager := chest.Manager()
 	if manager == nil {
-		return false
+		return nil
 	}
 	delegate := manager.Delegate()
 	if delegate == nil {
-		return false
+		return nil
 	}
 	dyn := delegate.DynamicComponentValuesConstructor(deck)
 	if dyn == nil {
-		return false
+		return nil
 	}
 	reader := dyn.Reader()
 	if reader == nil {
-		return false
+		return nil
 	}
-	props := reader.Props()
-	_, exists := props[propName]
-	return exists
+	if _, exists := reader.Props()[propName]; !exists {
+		return nil
+	}
+	return reader
 }

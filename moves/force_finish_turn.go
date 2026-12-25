@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/jkomoros/boardgame"
+	"github.com/jkomoros/boardgame/legal"
 )
 
 /*
@@ -94,12 +95,39 @@ func (f *ForceFinishTurn) ValidConfiguration(exampleState boardgame.State) error
 	return f.FinishTurn.ValidConfiguration(exampleState)
 }
 
-// Legal accepts the move only when proposed by AdminPlayerIndex. We
-// deliberately do NOT call FinishTurn.Legal — that's exactly the check
-// (TurnDone) we want to bypass. We don't need to call Default.Legal either
-// because the admin-only gate is stricter (server-initiated moves don't
-// have the same player-side legality concerns).
+// Legal accepts the move only in the phases it is installed for (if any) and
+// only when proposed by AdminPlayerIndex. We deliberately do NOT call
+// FinishTurn.Legal — that's exactly the check (TurnDone) we want to bypass —
+// nor Default.Legal's move-progression check, which an ad hoc admin move is
+// never part of. The phase check IS kept: a game that installs this move with
+// AddForPhase(phaseNormalPlay, ...) must not let an admin "skip" a turn in the
+// middle of the deal or the round cleanup.
 func (f *ForceFinishTurn) Legal(state boardgame.ImmutableState, proposer boardgame.PlayerIndex) error {
+	if err := f.legalInheritedPhase(state, proposer); err != nil {
+		return err
+	}
+	if legalPlanOwnsChain(state, f.Name(), PreconditionForceFinishTurn) {
+		return nil
+	}
+	return f.legalForceFinishTurn(state, proposer)
+}
+
+// legalInheritedPhase is the one part of Default.Legal that ForceFinishTurn
+// inherits: it enters the plan exactly as Default.Legal does (for an opted-in
+// move the plan, including its contributed inPhase atom, is the whole
+// verdict) and otherwise runs only the phase check.
+func (f *ForceFinishTurn) legalInheritedPhase(state boardgame.ImmutableState, proposer boardgame.PlayerIndex) error {
+	if handled, err := f.legalPlanEntry(state, proposer); handled {
+		return err
+	}
+	return f.legalInPhase(state)
+}
+
+// legalForceFinishTurn is ForceFinishTurn's entire legality: an admin may end
+// a valid current player's turn. The frozen chain runs it directly; an
+// opted-in move's plan runs it as the contributed
+// PreconditionForceFinishTurn atom instead.
+func (f *ForceFinishTurn) legalForceFinishTurn(state boardgame.ImmutableState, proposer boardgame.PlayerIndex) error {
 	if proposer != boardgame.AdminPlayerIndex {
 		return errors.New("ForceFinishTurn can only be proposed by AdminPlayerIndex")
 	}
@@ -108,6 +136,20 @@ func (f *ForceFinishTurn) Legal(state boardgame.ImmutableState, proposer boardga
 		return errors.New("Current player is not valid")
 	}
 	return nil
+}
+
+// ContributedPreconditions is Default's phase check (when the move was
+// installed for phases) followed by ForceFinishTurn's own check: like Legal,
+// it inherits neither FinishTurn's TurnDone check nor a configured
+// progression.
+func (f *ForceFinishTurn) ContributedPreconditions() []legal.Spec {
+	var specs []legal.Spec
+	for _, spec := range f.Default.ContributedPreconditions() {
+		if spec.Name == string(PreconditionInPhase) {
+			specs = append(specs, spec)
+		}
+	}
+	return append(specs, FrameworkPrecondition(PreconditionForceFinishTurn))
 }
 
 // Apply is inherited from FinishTurn — it already calls ResetForTurnEnd

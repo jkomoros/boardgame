@@ -980,6 +980,53 @@ func TestInfiniteProposeFixUp(t *testing.T) {
 
 }
 
+// TestInfiniteProposeFixUpStopsAtTheCap pins that a fix-up loop commits
+// exactly maxRecurseCount fix-ups before ErrTooManyFixUps (GO-BUGS S5: it used
+// to commit 258 versions, the refused one included), and that the half-set-up
+// game is not left resident for ModifiableGame to vend without a main loop.
+func TestInfiniteProposeFixUpStopsAtTheCap(t *testing.T) {
+	moveInstaller := func(manager *GameManager) []MoveConfig {
+		return []MoveConfig{
+			testMoveConfig,
+			testAlwaysLegalMoveConfig,
+		}
+	}
+
+	delegate := &testInfiniteLoopGameDelegate{
+		testGameDelegate{
+			moveInstaller: moveInstaller,
+		},
+	}
+
+	manager, err := NewGameManager(delegate, newTestStorageManager())
+	assert.For(t).ThatActual(err).IsNil()
+
+	game, err := manager.newGameImpl("", "")
+	assert.For(t).ThatActual(err).IsNil()
+
+	err = game.setUp(0, nil, nil)
+	assert.For(t).ThatActual(err).Equals(ErrTooManyFixUps)
+
+	if game.Version() != maxRecurseCount {
+		t.Errorf("game version after the fix-up cap = %d, want %d", game.Version(), maxRecurseCount)
+	}
+	record, err := manager.Storage().Game(game.ID())
+	assert.For(t).ThatActual(err).IsNil()
+	if record.Version != maxRecurseCount {
+		t.Errorf("stored version after the fix-up cap = %d, want %d", record.Version, maxRecurseCount)
+	}
+
+	//Through createGame, the failed game must not stay resident.
+	_, err = manager.createGame("FAILEDSETUPGAME1", "", 0, nil, nil)
+	assert.For(t).ThatActual(err).Equals(ErrTooManyFixUps)
+	manager.modifiableGamesLock.Lock()
+	_, resident := manager.modifiableGames["FAILEDSETUPGAME1"]
+	manager.modifiableGamesLock.Unlock()
+	if resident {
+		t.Error("a game whose set-up failed was left in the resident cache")
+	}
+}
+
 func TestIllegalPlayerIndex(t *testing.T) {
 	game := testDefaultGame(t, false)
 

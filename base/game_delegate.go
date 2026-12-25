@@ -1,7 +1,6 @@
 package base
 
 import (
-	"math"
 	"strings"
 
 	"github.com/jkomoros/boardgame/behaviors"
@@ -560,11 +559,11 @@ func (g *GameDelegate) CheckGameFinished(state boardgame.ImmutableState) (finish
 
 	//Game is over. What's the most extreme (max or min, depending on
 	//LowScoreWins) score?
+	//The extreme starts at the first eligible player's score, not at a
+	//constant: a fixed 0 would leave a game whose scores are all negative
+	//with no winner at all.
 	extremeScore := 0
-
-	if lowScoreWins {
-		extremeScore = math.MaxInt32
-	}
+	haveScore := false
 
 	for _, player := range state.ImmutablePlayerStates() {
 
@@ -573,6 +572,12 @@ func (g *GameDelegate) CheckGameFinished(state boardgame.ImmutableState) (finish
 		}
 
 		score := checkGameFinished.PlayerScore(player)
+
+		if !haveScore {
+			extremeScore = score
+			haveScore = true
+			continue
+		}
 
 		if lowScoreWins {
 			if score < extremeScore {
@@ -797,7 +802,7 @@ func (g *GameDelegate) ConfigureDecks() map[string]*boardgame.Deck {
 
 // ConfigureStackConstraintConstructors returns constraints.DefaultConstructors(),
 // which provides all pre-built constraint constructors (MaxNumComponents,
-// Unique, Same, MaxDistinctValues) for use in struct tags. Override this only
+// Unique, Same, Only, MaxDistinctValues) for use in struct tags. Override this only
 // if you need to add custom constructors via constraints.ExtendDefaults(), or
 // return nil to disable struct-tag constraints entirely.
 func (g *GameDelegate) ConfigureStackConstraintConstructors() []*boardgame.StackConstraintConstructor {

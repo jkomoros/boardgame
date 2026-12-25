@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/jkomoros/boardgame"
+	"github.com/jkomoros/boardgame/legal"
 	"github.com/jkomoros/boardgame/moves/interfaces"
 )
 
@@ -202,6 +203,13 @@ func (r *RoundRobin) nextPlayerIndex(state boardgame.ImmutableState) (player boa
 		currentPlayer = starterPlayer.RoundRobinStarterPlayer(state).EnsureValid(state).Previous(state)
 	}
 
+	//A game with no current player (the starter is ObserverPlayerIndex, which
+	//EnsureValid, Previous and Next all leave alone) has no player to land on.
+	//Say so rather than indexing the player list with a sentinel below.
+	if currentPlayer < 0 || int(currentPlayer) >= len(state.ImmutablePlayerStates()) {
+		return boardgame.ObserverPlayerIndex, true
+	}
+
 	//If the PlayerConditionMet for that player is already true, we know that
 	//we shouldn't land on them. Cycle around until we find one for which
 	//PlayerConditionMet returns false, unless none of them are true, in which
@@ -297,6 +305,17 @@ func (r *RoundRobin) Legal(state boardgame.ImmutableState, proposer boardgame.Pl
 	if err := r.Default.Legal(state, proposer); err != nil {
 		return err
 	}
+	if legalPlanOwnsChain(state, r.Name(), PreconditionRoundRobin) {
+		return nil
+	}
+	return r.legalRoundRobin(state, proposer)
+}
+
+// legalRoundRobin is RoundRobin's own legality beyond the move it embeds: the
+// whole started/not-started conditional, as one check. The frozen chain runs
+// it after the super-call; an opted-in move's plan runs it as the contributed
+// PreconditionRoundRobin atom instead.
+func (r *RoundRobin) legalRoundRobin(state boardgame.ImmutableState, proposer boardgame.PlayerIndex) error {
 
 	if !r.roundRobinHasStarted(state) {
 
@@ -311,9 +330,13 @@ func (r *RoundRobin) Legal(state boardgame.ImmutableState, proposer boardgame.Pl
 		return nil
 	}
 
-	//We do ApplyUntil down here because it will check ConditionMet, which
-	//will be true before the game starts in many cases.
-	if err := r.ApplyUntil.Legal(state, proposer); err != nil {
+	//We do ApplyUntil's condition check down here because ConditionMet will
+	//be true before the game starts in many cases. This calls ApplyUntil's own
+	//check directly rather than ApplyUntil.Legal: that would re-run
+	//Default.Legal, which already passed above for the same state and
+	//proposer (and, for an opted-in move, would re-enter the plan this check
+	//is part of).
+	if err := r.legalApplyUntil(state, proposer); err != nil {
 		return err
 	}
 
@@ -321,6 +344,14 @@ func (r *RoundRobin) Legal(state boardgame.ImmutableState, proposer boardgame.Pl
 	//legal, we've turned off the round robing.
 
 	return nil
+}
+
+// ContributedPreconditions is Default's contribution followed by RoundRobin's
+// own conditional check. It deliberately does not include ApplyUntil's atom:
+// RoundRobin only consults that condition once the round robin has started,
+// inside its own check.
+func (r *RoundRobin) ContributedPreconditions() []legal.Spec {
+	return append(r.Default.ContributedPreconditions(), FrameworkPrecondition(PreconditionRoundRobin))
 }
 
 // Apply is a complex implementation because it needs to figure out when the
@@ -360,6 +391,10 @@ func (r *RoundRobin) Apply(state boardgame.State) error {
 	}
 
 	nextPlayer, _ := r.nextPlayerIndex(state)
+
+	if nextPlayer < 0 {
+		return errors.New("there is no player for the round robin to act on")
+	}
 
 	actioner, ok := r.Info().ConcreteMove().(interfaces.RoundRobinActioner)
 

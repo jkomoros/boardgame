@@ -16,10 +16,15 @@ changed at runtime by directly setting IsAdmin on the behavior.
 
 Moves that should be restricted to the game admin can embed [moves.AdminPlayer]
 as their base type (parallel to [moves.CurrentPlayer] and [moves.AnyPlayer]),
-or individual moves can be configured with [moves.WithRequireAdmin].
+or [moves.CloseAllSeats] can be configured with [moves.WithRequireAdmin].
 
-If your playerState does not embed GameAdministrator, admin checks are skipped
-and all players have equal authority (the existing default behavior).
+Both require this behavior: a game that admin-gates a move while its
+playerState does not embed GameAdministrator fails NewGameManager with an error
+naming the move. A game with no admin-gated moves does not need it, and all its
+players have equal authority.
+
+Seating is not the only way to appoint the admin: SetGameAdmin is public, so a
+delegate may assign it itself during set-up.
 */
 type GameAdministrator struct {
 	IsAdmin bool

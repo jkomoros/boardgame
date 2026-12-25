@@ -371,6 +371,25 @@ var legalFixtureBuilders = map[string]func(t *testing.T) legalFixture{
 		move := checkersMoveWithTokenIndex(t, game, idx)
 		return legalFixture{state: state, move: move, chest: game.Manager().Chest()}
 	},
+	// checkersCrownedToken: checkersDefault, but the token at
+	// move.TokenIndexToMove has its DYNAMIC Crowned value set to true — for
+	// component-path predicates over DynamicComponentValues.
+	"checkersCrownedToken": func(t *testing.T) legalFixture {
+		game, state := newCheckersGame(t)
+		spaces, err := state.GameState().ReadSetter().StackProp("Spaces")
+		if err != nil {
+			t.Fatalf("legal: reading Spaces: %v", err)
+		}
+		idx := firstOccupiedIndex(spaces)
+		if idx < 0 {
+			t.Fatal("legal: checkers fixture has no occupied space")
+		}
+		if err := spaces.ComponentAt(idx).DynamicValues().ReadSetter().SetBoolProp("Crowned", true); err != nil {
+			t.Fatalf("legal: crowning token: %v", err)
+		}
+		move := checkersMoveWithTokenIndex(t, game, idx)
+		return legalFixture{state: state, move: move, chest: game.Manager().Chest()}
+	},
 	// checkersNoMove: checkersDefault's state, but with a nil Move.
 	"checkersNoMove": func(t *testing.T) legalFixture {
 		game, state := newCheckersGame(t)
@@ -538,6 +557,32 @@ var legalFixtureBuilders = map[string]func(t *testing.T) legalFixture{
 		move := memoryMoveWithCardIndex(t, game, 0)
 		if err := move.ReadSetter().SetPlayerIndexProp("TargetPlayerIndex", boardgame.ObserverPlayerIndex); err != nil {
 			t.Fatalf("legal: setting TargetPlayerIndex: %v", err)
+		}
+		return legalFixture{state: state, move: move, chest: game.Manager().Chest()}
+	},
+	// memoryTargetOutOfRange: memoryDefault, but move.TargetPlayerIndex is
+	// one past the last player -- for ProposerIsPlayerFromMove's
+	// out-of-bounds branch (it must not be advanced to some valid player).
+	"memoryTargetOutOfRange": func(t *testing.T) legalFixture {
+		game, state := newMemoryGame(t)
+		move := memoryMoveWithCardIndex(t, game, 0)
+		outOfRange := boardgame.PlayerIndex(len(state.ImmutablePlayerStates()))
+		if err := move.ReadSetter().SetPlayerIndexProp("TargetPlayerIndex", outOfRange); err != nil {
+			t.Fatalf("legal: setting TargetPlayerIndex: %v", err)
+		}
+		return legalFixture{state: state, move: move, chest: game.Manager().Chest()}
+	},
+	// memoryTargetInactive: memoryDefault (move.TargetPlayerIndex is 0), but
+	// player 0 is inactive -- ProposerIsPlayerFromMove names exactly the
+	// player the field holds, so it is not advanced to the next active one.
+	"memoryTargetInactive": func(t *testing.T) legalFixture {
+		game, state := newMemoryGame(t)
+		move := memoryMoveWithCardIndex(t, game, 0)
+		if err := move.ReadSetter().SetPlayerIndexProp("TargetPlayerIndex", 0); err != nil {
+			t.Fatalf("legal: setting TargetPlayerIndex: %v", err)
+		}
+		if err := state.PlayerStates()[0].ReadSetter().SetBoolProp("PlayerInactive", true); err != nil {
+			t.Fatalf("legal: setting PlayerInactive: %v", err)
 		}
 		return legalFixture{state: state, move: move, chest: game.Manager().Chest()}
 	},
@@ -721,7 +766,11 @@ func TestConformanceCorpus(t *testing.T) {
 					}
 					fixture := buildLegalFixture(t, c.Fixture)
 					pred := resolvePredicateForTest(t, c.Spec)
-					verdict := pred.Evaluate(fixture.context(boardgame.PlayerIndex(c.Proposer)))
+					// legal.Evaluate, not pred.Evaluate: the corpus runs every
+					// catalog predicate under the engine's read enforcement,
+					// so a catalog predicate resolving a path outside its
+					// declared Reads (or reading a withheld move) fails here.
+					verdict := legal.Evaluate(pred, fixture.context(boardgame.PlayerIndex(c.Proposer)))
 					if got := outcomeString(verdict.Outcome); got != c.Expect {
 						t.Errorf("legal: %s case %d (%s, fixture %s): got %s, want %s (verdict: %+v)", path, i, c.Spec.Name, c.Fixture, got, c.Expect, verdict)
 					}

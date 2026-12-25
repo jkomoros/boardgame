@@ -22,7 +22,7 @@ StackConstraints provide a declarative way to express invariants on what a
 stack will accept. Constraint functions are checked automatically before
 components move into a stack, and the move is rejected if violated. See
 StackConstraint for details. The constraints sub-package provides pre-built
-constraints like MaxNumComponents, Unique, Same, and MaxDistinctValues.
+constraints like MaxNumComponents, Unique, Same, Only, and MaxDistinctValues.
 Constraints can be added programmatically via Stack.AddConstraint, or
 declaratively via struct tags. The default base.GameDelegate includes
 constructors for all pre-built constraints; override

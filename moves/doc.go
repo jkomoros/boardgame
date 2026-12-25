@@ -222,10 +222,11 @@ actually contribute is a NewGameManager error naming the move
 path — arithmetic, graph walks, anything with real Go logic —
 [boardgame.CustomLegaler]'s LegalCustom method runs as imperative residue
 after every declared precondition passes; see the [legal] package doc for the
-full authoring guide, the catalog's rules of growth, and its honest limits
-(the supported seam is [CurrentPlayer], [Default], [DrawToPlayer], [FixUp],
-[FixUpMulti], [MoveComponentToSlot], [RecordCurrentPlayerChoice] and
-[StartPhase]; other framework move bases remain opaque).
+full authoring guide, the catalog's rules of growth, and its honest limits.
+Every framework move type in this package can be embedded by an opted-in
+move: each one's own legality is part of its contribution (framework
+checks such as [PreconditionFinishTurn], which can be moved with
+[FrameworkPrecondition] but never removed).
 See the tutorial's "Declarative Move Legality" section for a complete worked
 example.
 
@@ -305,15 +306,20 @@ legal. The client auto-renders appropriate UI when it detects these moves.
 [AnyPlayer] is the base move for self-selection. Like [CurrentPlayer], it has a
 TargetPlayerIndex, but it allows any seated player to propose the move for
 themselves (not just the current player). Use it for any move where the proposer
-acts on their own behalf during a simultaneous phase.
+acts on their own behalf during a simultaneous phase. Leave TargetPlayerIndex
+unset and it is filled in from the proposer when the move is proposed
+([boardgame.ProposerDefaulter]); Legal judges the move as given and never
+fills it in, so code that asks "may this player make this move?" before
+proposing it calls [boardgame.ApplyProposerDefaults] first.
 
 [AdminPlayer] embeds AnyPlayer and additionally requires that the proposer is
 the game administrator (the player whose [behaviors.GameAdministrator].IsAdmin
 is true). Use it for host-only actions like starting the game, kicking players,
-or changing configuration. If the playerState does not embed
-[behaviors.GameAdministrator], AdminPlayer behaves identically to AnyPlayer.
-Individual moves can also be configured with [WithRequireAdmin] for the same
-effect without changing their base type.
+or changing configuration. [CloseAllSeats] can instead be configured with
+[WithRequireAdmin] for the same effect without changing its base type. Either
+way the playerState must embed [behaviors.GameAdministrator]; a game that
+admin-gates a move without it fails NewGameManager with an error naming the
+move, rather than booting with that move open to every player.
 
 [SelectTeam], [SelectRole], and [SelectColor] embed AnyPlayer and provide
 built-in selection for players who have the corresponding behaviors embedded in
@@ -442,7 +448,7 @@ a bare gameState property name:
 
 	"DrawStack"                            gameState (the historical spelling)
 	"game.DrawStack"                       gameState
-	"player.Hand"                          the current player's state
+	"player.Hand"                          the move's player's state
 	"players[move.TargetPlayerIndex].Hand" the player named by a move field
 
 That is what lets a Move-type move put components into a player's stack, or take

@@ -1,10 +1,7 @@
 package boardgame
 
 import (
-	stderrors "errors"
 	"fmt"
-	"reflect"
-	"sort"
 	"strings"
 
 	"github.com/jkomoros/boardgame/enum"
@@ -107,9 +104,24 @@ type legalPlan struct {
 	// allReads is the de-duplicated union of every constituent predicate's
 	// Reads, for client-evaluability/dirty-tracking consumers.
 	allReads []LegalRead
-	// specs is the serializable subset of the plan (every non-opaque
-	// predicate's originating spec shape), preserved for the ledger and
-	// wire format.
+	// readsMovePlayer reports that some step (at any depth, via the
+	// unioned Reads) reads a "player.X" path, so evaluation pins the move's
+	// player before running predicates. Plans without one never call the
+	// delegate's CurrentPlayerIndex on their own.
+	readsMovePlayer bool
+	// movePlayerIsProposer reports that "player.X" in this plan names the
+	// proposer rather than the current player (see
+	// LegalVerdictEntry.MovePlayerIsProposer).
+	movePlayerIsProposer bool
+	// independentReadsMovePlayer reports that some field-independent step
+	// reads a "player.X" path, so the memo key must carry the resolved
+	// move player.
+	independentReadsMovePlayer bool
+	// specs is the full assembled spec list the plan was built from
+	// (contributed, then authored, minus suppressions), in evaluation order,
+	// preserved for the ledger and wire format. It is not filtered to the
+	// serializable predicates: the opaque CustomLegaler residue is not a spec
+	// at all but the separate custom tail.
 	specs []LegalSpec
 }
 
@@ -117,6 +129,11 @@ type legalPlanStep struct {
 	predicate      *LegalPredicate
 	fieldDependent bool
 	memoIndex      int
+	// readsMovePlayer reports that the predicate reads a "player.X" path,
+	// whose resolution may come from the move's on-behalf-of player (see
+	// legalMovePlayerIndex). Such a step is reported as field-dependent in
+	// the ledger exactly when that happened for this evaluation.
+	readsMovePlayer bool
 }
 
 // LegalVerdictEntry is one predicate's line in a full-ledger evaluation
@@ -145,6 +162,13 @@ type LegalVerdictEntry struct {
 	// Reads is this predicate's declared read-set (nil for the opaque
 	// custom wrapper).
 	Reads []LegalRead
+	// MovePlayerIsProposer reports that this entry's "player.X" reads name
+	// the proposer rather than the game's current player: the move is made
+	// for its own player (LegalOnBehalfOfer) and its plan has no
+	// proposerIsCurrentPlayer check tying that player to the current one
+	// (a moves.AnyPlayer move). ReadsEvaluable uses it to judge those reads
+	// conservatively.
+	MovePlayerIsProposer bool
 }
 
 // evaluate runs the plan against ctx in contributed/authored declaration
@@ -165,6 +189,9 @@ type LegalVerdictEntry struct {
 // In full-ledger mode (fullLedger == true) it evaluates EVERY predicate,
 // returns the parallel []LegalVerdictEntry for the ledger, and returns as the
 // overall verdict the first non-Pass encountered (or Pass if all passed).
+// The exceptions are framework residue atoms and the LegalCustom tail, which
+// assume every earlier check passed: after a failure they are entered as
+// "not evaluated" (Unknown) rather than run.
 // Every predicate is run through evalLegalPredicate, so a panicking or
 // invalid-verdict predicate degrades to a fail-closed Unknown, never to Pass.
 // Full-ledger mode never consults or populates the memo: it produces fresh
@@ -180,18 +207,45 @@ func (p *legalPlan) evaluate(ctx LegalContext, fullLedger bool) (LegalVerdict, [
 
 	var entries []LegalVerdictEntry
 
+	// Resolve the move's player once, while the whole move is in hand:
+	// predicates reading "player.X" use it through ctx, the memo keys on it,
+	// and the ledger reports when it came from a move field.
+	// Plans with no memoized player.* step keep the historical memo key.
+	movePlayer := ObserverPlayerIndex
+	movePlayerFromMove := false
+	if p.readsMovePlayer {
+		ctx, movePlayerFromMove = ctx.withMovePlayer()
+		if p.independentReadsMovePlayer {
+			// An unresolved player never shares a memo entry with a resolved one.
+			movePlayer = AnyPlayerIndex
+			if ctx.movePlayerResolved {
+				movePlayer = ctx.movePlayer
+			}
+		}
+	}
+
 	consider := func(step legalPlanStep) bool {
 		pred := step.predicate
-		v := p.evaluateStep(ctx, step, fullLedger)
+		var v LegalVerdict
+		if fullLedger && haveOverall && (pred.residue || pred == p.custom) {
+			// A framework residue, like the game's own LegalCustom tail,
+			// assumes its predecessors passed; the hot path would never have
+			// run it (legal_residue.go), and a LegalCustom written on that
+			// assumption may dereference what an earlier check ruled out.
+			v = legalNotEvaluatedVerdict()
+		} else {
+			v = p.evaluateStep(ctx, step, fullLedger, movePlayer)
+		}
 		if fullLedger {
 			entries = append(entries, LegalVerdictEntry{
-				Name:            pred.Name,
-				Args:            pred.Args,
-				Verdict:         v,
-				Serializable:    pred.Serializable(),
-				ClientEvaluable: pred.ClientEvaluable,
-				FieldDependent:  step.fieldDependent,
-				Reads:           pred.Reads,
+				Name:                 pred.Name,
+				Args:                 pred.Args,
+				Verdict:              v,
+				Serializable:         pred.Serializable(),
+				ClientEvaluable:      pred.ClientEvaluable,
+				FieldDependent:       step.fieldDependent || (step.readsMovePlayer && movePlayerFromMove),
+				Reads:                pred.Reads,
+				MovePlayerIsProposer: p.movePlayerIsProposer,
 			})
 		}
 		if v.Outcome != LegalPass && !haveOverall {
@@ -228,7 +282,7 @@ func (p *legalPlan) evaluate(ctx LegalContext, fullLedger bool) (LegalVerdict, [
 	return overall, entries
 }
 
-func (p *legalPlan) evaluateStep(ctx LegalContext, step legalPlanStep, fullLedger bool) LegalVerdict {
+func (p *legalPlan) evaluateStep(ctx LegalContext, step legalPlanStep, fullLedger bool, movePlayer PlayerIndex) LegalVerdict {
 	if fullLedger || step.fieldDependent {
 		return evalLegalPredicate(step.predicate, ctx)
 	}
@@ -237,10 +291,11 @@ func (p *legalPlan) evaluateStep(ctx LegalContext, step legalPlanStep, fullLedge
 		return evalLegalPredicate(step.predicate, ctx)
 	}
 	key := legalFieldIndepMemoKey{
-		moveName:  p.moveName,
-		version:   ctx.State.Version(),
-		proposer:  ctx.ProposerPlayerIndex,
-		predicate: step.memoIndex,
+		moveName:   p.moveName,
+		version:    ctx.State.Version(),
+		proposer:   ctx.ProposerPlayerIndex,
+		movePlayer: movePlayer,
+		predicate:  step.memoIndex,
 	}
 	if verdict, ok := game.legalFieldIndepMemoGet(key); ok {
 		return verdict
@@ -286,7 +341,7 @@ func (g *GameManager) LegalProbeActive() bool {
 // plan. Framework move types use it after a Default.Legal super-call to avoid
 // re-running legality that the plan already contributed and evaluated.
 func (g *GameManager) LegalPlanAssembled(moveName string) bool {
-	return g != nil && g.legalPlans != nil && g.legalPlans[moveName] != nil
+	return g != nil && g.legalPlans != nil && g.legalPlans[moveName] != nil && !g.legalPlansAreSuspended()
 }
 
 // LegalEvaluatePlan is engine-internal plumbing the frozen framework chain
@@ -299,7 +354,7 @@ func (g *GameManager) LegalPlanAssembled(moveName string) bool {
 // runs its frozen imperative chain unchanged — this is the seam that keeps
 // non-opted-in moves byte-for-byte identical.
 func (g *GameManager) LegalEvaluatePlan(moveName string, state ImmutableState, move Move, proposer PlayerIndex) (bool, error) {
-	if g.legalPlans == nil {
+	if g.legalPlans == nil || g.legalPlansAreSuspended() {
 		return false, nil
 	}
 	plan := g.legalPlans[moveName]
@@ -376,29 +431,20 @@ func (g *GameManager) LegalRenderVerdict(v LegalVerdict) string {
 	return err.Error()
 }
 
-// legalUnsupportedBaseSeamError reports a move that declares preconditions but
-// embeds a framework moves-package base outside the seam allowlist.
-func legalUnsupportedBaseSeamError(moveName, base string) error {
-	return fmt.Errorf("move %q declares preconditions but embeds unsupported framework move type %q: only %v support declarative legality (the seam allowlist is legalSupportedMovesBaseTypes in legal_plan.go, enforced structurally by moves/seam_source_test.go — widening it requires that type to declare no Legal() override of its own)", moveName, base, legalSupportedMovesBaseTypesProse())
-}
-
 // legalCustomUnsupportedBaseError reports a LegalCustom method that cannot be
 // attached to a declarative plan because the move does not embed a supported
 // moves-package base. LegalCustom automatically opts supported moves in.
 func legalCustomUnsupportedBaseError(moveName string) error {
-	return fmt.Errorf("move %q implements CustomLegaler (LegalCustom), which automatically opts into declarative legality, but its base type does not support declarative legality (only %v do); switch to one of those base types or move the LegalCustom logic into a Legal() override", moveName, legalSupportedMovesBaseTypesProse())
+	return fmt.Errorf("move %q implements CustomLegaler (LegalCustom), which automatically opts into declarative legality, but it embeds no framework move type from package moves, so nothing would ever evaluate its plan; embed moves.Default (or any other framework move) or move the LegalCustom logic into a Legal() override", moveName)
 }
 
 // assembleLegalPlans is called once at the end of NewGameManager (after moves
 // are installed and the example state exists). For every installed move type
 // that has opted in to declarative legality (declares WithLegalPreconditions or
-// explicitly enables a zero-authored-spec plan), it
-// verifies the move is on a supported base (design spec §5's seam:
-// legalSupportedMovesBaseTypes — Default, CurrentPlayer,
-// RecordCurrentPlayerChoice, FixUp, FixUpMulti, StartPhase), assembles and
-// validates its plan, stores it, and probes that
-// the declarations are actually reachable. Any failure is a boot error naming
-// the offending move (and, for the seam check, the unsupported base type). A
+// explicitly enables a zero-authored-spec plan), it assembles and validates
+// its plan (every embedded framework base type contributes its own legality;
+// see legal_residue.go), stores it, and probes that the declarations are
+// actually reachable. Any failure is a boot error naming the offending move. A
 // move with neither form of opt-in is left entirely alone: no plan, no probe
 // — its frozen chain runs at runtime exactly as today.
 func (g *GameManager) assembleLegalPlans(exampleState ImmutableState) error {
@@ -437,12 +483,9 @@ func (g *GameManager) assembleLegalPlans(exampleState ImmutableState) error {
 			continue
 		}
 
-		// Seam (design spec §5): a move embedding any moves-package framework
-		// type outside legalSupportedMovesBaseTypes cannot opt in — its
-		// imperative Legal() would interleave wrongly with plan evaluation.
-		if base := legalUnsupportedMovesBaseType(move); base != "" {
-			return legalUnsupportedBaseSeamError(mType.Name(), base)
-		}
+		// Every framework base type expresses its legality as its
+		// contribution (design spec 2026-11-22), so there is no base-type
+		// allowlist: whatever the move embeds contributes below.
 
 		var contributed []LegalSpec
 		if contributor, ok := move.(legalContributor); ok {
@@ -458,6 +501,10 @@ func (g *GameManager) assembleLegalPlans(exampleState ImmutableState) error {
 		// move the proposer atom IS contributed, so it would pass this
 		// check).
 		if err := validateLegalSuppressions(mType.Name(), contributed, suppressions); err != nil {
+			return err
+		}
+
+		if err := legalValidateResidueAtoms(mType.Name(), contributed, authored, suppressions, registry); err != nil {
 			return err
 		}
 
@@ -491,14 +538,10 @@ func (g *GameManager) assembleLegalPlans(exampleState ImmutableState) error {
 		}
 		g.legalPlans[mType.Name()] = plan
 
-		// Footgun-batch F3: game-registered predicates' declared Reads are
-		// an honor system, and an UNDER-declared move.* read is worse than a
-		// client-side inaccuracy — it lands the predicate in the
-		// field-independent bucket, whose verdict is memoized without the
-		// move's fields in the key, so the SERVER itself serves stale
-		// verdicts. Smoke-probe each field-independent game-registered
-		// predicate once, against a sentinel move whose reader panics on any
-		// property access.
+		// Footgun-batch F3: runtime enforcement (legal_reads.go) already
+		// makes an under-declared read fail closed instead of serving a
+		// stale memoized verdict; this probe turns the unconditional case
+		// into a boot error naming the predicate and path.
 		if err := legalProbeUndeclaredMoveReads(mType.Name(), plan, gameRegistered, exampleState, move, g.chest); err != nil {
 			return err
 		}
@@ -614,7 +657,7 @@ func assembleLegalSpecList(contributed, authored []LegalSpec, suppressions []str
 // the caller doesn't care about memoization (e.g. an isolated test that
 // never evaluates against a real *Game — see legalPlan.evaluate, which skips
 // the memo whenever ctx.State.Game() is nil regardless of moveName). specs is
-// the parallel serializable spec list.
+// the parallel, full assembled spec list (see legalPlan.specs).
 //
 // Invariant: the super-call into Default.Legal evaluates this plan exactly
 // once per Legal call. Supported framework types return after that super-call;
@@ -622,19 +665,33 @@ func assembleLegalSpecList(contributed, authored []LegalSpec, suppressions []str
 func buildLegalPlanFromPredicates(moveName string, predicates []*LegalPredicate, specs []LegalSpec, move Move) *legalPlan {
 	plan := &legalPlan{specs: specs, moveName: moveName}
 	for _, pred := range predicates {
-		if legalReadsIncludeMovePath(pred.Reads) {
+		sealLegalPredicate(pred, pred.Args)
+		readsMovePlayer := legalReadsIncludeMovePlayerPath(pred.Reads)
+		if legalPredicateOpaque(pred) || legalReadsIncludeMovePath(pred.Reads) {
 			plan.fieldDependent = append(plan.fieldDependent, pred)
-			plan.ordered = append(plan.ordered, legalPlanStep{predicate: pred, fieldDependent: true, memoIndex: -1})
+			plan.ordered = append(plan.ordered, legalPlanStep{predicate: pred, fieldDependent: true, memoIndex: -1, readsMovePlayer: readsMovePlayer})
 		} else {
 			memoIndex := len(plan.fieldIndependent)
 			plan.fieldIndependent = append(plan.fieldIndependent, pred)
-			plan.ordered = append(plan.ordered, legalPlanStep{predicate: pred, memoIndex: memoIndex})
+			plan.ordered = append(plan.ordered, legalPlanStep{predicate: pred, memoIndex: memoIndex, readsMovePlayer: readsMovePlayer})
+			if readsMovePlayer {
+				plan.independentReadsMovePlayer = true
+			}
 		}
 	}
 	if _, ok := move.(CustomLegaler); ok {
 		plan.custom = newLegalCustomWrapper()
 	}
 	plan.allReads = legalPlanAllReads(plan)
+	plan.readsMovePlayer = legalReadsIncludeMovePlayerPath(plan.allReads)
+	if _, ok := move.(LegalOnBehalfOfer); ok {
+		plan.movePlayerIsProposer = true
+		for _, pred := range predicates {
+			if pred.Name == "proposerIsCurrentPlayer" {
+				plan.movePlayerIsProposer = false
+			}
+		}
+	}
 	return plan
 }
 
@@ -671,18 +728,7 @@ func newLegalCustomWrapper() *LegalPredicate {
 			if !ok {
 				return LegalVerdict{Outcome: LegalUnknown, Reason: "custom: move does not implement CustomLegaler"}
 			}
-			err := cl.LegalCustom(ctx.State, ctx.ProposerPlayerIndex)
-			if err == nil {
-				return LegalVerdict{Outcome: LegalPass}
-			}
-			var le *LegalError
-			if stderrors.As(err, &le) {
-				return le.Verdict
-			}
-			return LegalVerdict{
-				Outcome: LegalFail,
-				Message: &LegalMessage{Template: err.Error()},
-			}
+			return legalVerdictFromError(cl.LegalCustom(ctx.State, ctx.ProposerPlayerIndex))
 		},
 	}
 }
@@ -703,15 +749,21 @@ func (g *GameManager) probeLegalReachable(mType *moveType, exampleState Immutabl
 
 	g.legalProbing = true
 	g.legalProbeReached = false
+	g.legalProbeReachedResidues = nil
 	// The returned error is deliberately ignored: the probe observes
-	// reachability via the flag, not the verdict.
-	_ = probeMove.Legal(exampleState, ObserverPlayerIndex)
+	// reachability via the flags, not the verdict.
+	legalProbeCall(probeMove, exampleState)
 	reached := g.legalProbeReached
+	reachedResidues := g.legalProbeReachedResidues
 	g.legalProbing = false
 	g.legalProbeReached = false
+	g.legalProbeReachedResidues = nil
 
 	if !reached {
 		return legalProbeUnreachableError(mType.Name())
+	}
+	if missing := legalProbeUnreachedResidues(g.legalPlans[mType.Name()], reachedResidues); len(missing) > 0 {
+		return legalProbeUnreachedResidueError(mType.Name(), missing)
 	}
 	return nil
 }
@@ -719,45 +771,44 @@ func (g *GameManager) probeLegalReachable(mType *moveType, exampleState Immutabl
 // legalProbeUnreachableError reports a move whose own Legal() override never
 // super-calls into moves.Default.Legal, so its declarations would be dead.
 func legalProbeUnreachableError(moveName string) error {
-	return fmt.Errorf("move %q declares preconditions but its Legal() override never reaches moves.Default.Legal — declarations would be dead (use LegalCustom for imperative residue, or super-call the embedded chain); put the super-call FIRST in your override — one that conditionally returns before super-calling can trip this same probe even against the always-valid example state used to run it; only moves embedding a base type from the seam allowlist (legalSupportedMovesBaseTypes in legal_plan.go: %v) can opt in at all; the bases beyond the original Default/CurrentPlayer seam declare no Legal() override, so this probe should only ever fire on a move's OWN override, never on those embedded bases", moveName, legalSupportedMovesBaseTypesProse())
+	return fmt.Errorf("move %q declares preconditions but its Legal() override never reaches moves.Default.Legal — declarations would be dead (use LegalCustom for imperative residue, or super-call the embedded chain); put the super-call FIRST in your override — one that conditionally returns before super-calling can trip this same probe even against the always-valid example state used to run it; every framework base type's own Legal() reaches it, so this probe only ever fires on a move's OWN override", moveName)
 }
 
 /*
-Footgun-batch F3: the undeclared-move-read boot probe.
+Footgun-batch F3: the undeclared-read boot probe.
 
-A game-registered predicate's declared Reads is an honor system (there is no
-way to introspect a Go closure), and the failure mode of UNDER-declaring a
-move.* read is uniquely bad: buildLegalPlanFromPredicates sorts the predicate
-into the field-independent bucket, whose overall verdict is memoized keyed on
-(moveName, stateVersion, proposer) — WITHOUT the move's field values
-(legal_memo.go) — so the server itself serves a stale verdict when only the
-move's fields change. The probe below catches the common shape of that bug
-mechanically at boot: it evaluates each field-independent game-registered
-predicate once, against the real example state, with a sentinel Move whose
-PropertyReader panics on every property access. Reaching the move's
-properties at all proves the predicate depends on the move, so the recovered
-sentinel panic becomes a boot error naming the move and the predicate.
+Since the enforced-reads design (legal_reads.go,
+docs/superpowers/specs/2026-11-22-legality-enforced-reads-design.md) this probe
+is a DIAGNOSTIC, not the safety mechanism. Correctness no longer depends on it:
+at runtime a predicate that declares no move-dependent read is evaluated with
+the move withheld, and ctx.ResolvePath refuses undeclared paths, so an
+under-declared read degrades to a deterministic fail-closed Unknown instead of
+a stale memoized verdict. What the probe adds is a better error, earlier: it
+evaluates every game-registered predicate once at boot, against the example
+state, under the same read scope the runtime uses, and turns an unconditional
+violation into a boot error naming the move, the predicate, and the path.
+
+A field-independent predicate is probed with a sentinel Move whose
+PropertyReader panics on every property access, so a raw ctx.Move.Reader()
+access is distinguishable from an unrelated panic. A field-dependent predicate
+is probed with the real example move; only out-of-scope ResolvePath calls are
+reported for it.
 
 Precision properties, both load-bearing:
 
-  - It can only fire on a genuine move-property access: the sentinel panic
-    payload is an unexported type only the sentinel reader throws, and any
-    OTHER recovered panic is swallowed (at runtime evalLegalPredicate
-    degrades such a panic to a fail-closed Unknown, exactly as before this
-    probe existed — a predicate that panics at boot for unrelated reasons
-    must not newly fail boot).
-  - It cannot false-negative into a behavior change: the probe only ADDS a
-    boot error; evaluation semantics are untouched.
+  - It can only fire on a genuine violation: the sentinel panic payload is an
+    unexported type only the sentinel reader throws, scope violations are
+    recorded by ResolvePath itself, and any OTHER recovered panic is
+    swallowed (at runtime evalLegalPredicate degrades such a panic to a
+    fail-closed Unknown — a predicate that panics at boot for unrelated
+    reasons must not newly fail boot).
+  - It cannot change evaluation semantics; it only adds boot errors.
 
-Known blind spots, accepted deliberately (see legal/doc.go's game-registered
-predicates section): a predicate whose move read is conditional on state the
-example state doesn't exhibit; a predicate that reaches the move via
-ctx.Move.Info().ConcreteMove() or a concrete type assertion rather than
-ctx.Move.Reader()/ctx.ResolvePath; and a delegate overriding a UNIVERSAL
-catalog name (probing is scoped to names outside the default registry — see
-buildLegalRegistryAndTemplates). Catalog predicates are skipped: their Reads
-are audited in-repo, and probing them for every game would add boot cost for
-no new information.
+Blind spots that remain diagnostic-only (runtime enforcement still covers
+them): a read conditional on state the example state doesn't exhibit, and a
+concrete type assertion on ctx.Move (the sentinel is not the game's type).
+Catalog predicates are skipped: they get identical runtime enforcement, and
+their read-sets are covered in-repo by the conformance corpus.
 */
 
 // legalProbeSentinelPanic is the distinctive panic payload
@@ -830,17 +881,13 @@ func (m *legalProbeSentinelMove) Reader() PropertyReader {
 	return legalProbeSentinelReader{}
 }
 
-// legalProbeUndeclaredMoveReads walks plan's field-independent bucket
-// (recursing through compositor Sub trees, so a game-registered predicate
-// inside an "any" is probed too) and evaluates each game-registered
-// predicate once against exampleState with the sentinel move. A recovered
-// sentinel panic is a boot error naming the move and the predicate. See the
-// file-section comment above for the full rationale and known blind spots.
-//
-// The field-DEPENDENT bucket is deliberately not probed: those predicates
-// declared a move.* read, which is exactly the honest declaration this probe
-// exists to encourage; evaluating them against a panicking reader would
-// reject every one of them.
+// legalProbeUndeclaredMoveReads walks every predicate in plan (recursing
+// through compositor Sub trees, so a game-registered predicate inside an
+// "any" is probed too) and evaluates each game-registered predicate once
+// against exampleState under its runtime read scope. A move read from a
+// predicate that declares none, or an out-of-scope ResolvePath, is a boot
+// error naming the move and the predicate. See the file-section comment
+// above for the full rationale.
 func legalProbeUndeclaredMoveReads(moveName string, plan *legalPlan, gameRegistered map[string]bool,
 	exampleState ImmutableState, exampleMove Move, chest *ComponentChest) error {
 
@@ -848,20 +895,15 @@ func legalProbeUndeclaredMoveReads(moveName string, plan *legalPlan, gameRegiste
 		return nil
 	}
 
-	ctx := LegalContext{
-		State:               exampleState,
-		Move:                &legalProbeSentinelMove{Move: exampleMove},
-		ProposerPlayerIndex: ObserverPlayerIndex,
-		Chest:               chest,
-	}
-
 	var walk func(pred *LegalPredicate) error
 	walk = func(pred *LegalPredicate) error {
 		if pred == nil {
 			return nil
 		}
-		if gameRegistered[pred.Name] && pred.Evaluate != nil && legalProbeEvaluateTouchesMove(pred, ctx) {
-			return fmt.Errorf("move %q: game-registered predicate %q reads properties off the move at evaluation time but declares no move.* (or players[move.*]) path in Reads: plan assembly sorted it into the field-independent bucket, whose verdict is memoized WITHOUT the move's field values in its key, so the server itself would serve stale verdicts when only the move's fields change — declare every move path the predicate reads in its Reads (over-approximating is fine; see legal/doc.go's game-registered predicates section)", moveName, pred.Name)
+		if gameRegistered[pred.Name] && pred.Evaluate != nil && !pred.opaque {
+			if err := legalProbeGameRegistered(moveName, pred, exampleState, exampleMove, chest); err != nil {
+				return err
+			}
 		}
 		for _, sub := range pred.Sub {
 			if err := walk(sub); err != nil {
@@ -871,10 +913,36 @@ func legalProbeUndeclaredMoveReads(moveName string, plan *legalPlan, gameRegiste
 		return nil
 	}
 
-	for _, pred := range plan.fieldIndependent {
-		if err := walk(pred); err != nil {
+	for _, step := range plan.ordered {
+		if err := walk(step.predicate); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func legalProbeGameRegistered(moveName string, pred *LegalPredicate, exampleState ImmutableState, exampleMove Move, chest *ComponentChest) error {
+	scope := pred.readScope
+	if scope == nil {
+		scope = newLegalReadScope(pred.Reads)
+	}
+	enforcement := &legalReadEnforcement{predicate: pred.Name, scope: scope, moveWithheld: !scope.readsMove}
+	ctx := LegalContext{
+		State:               exampleState,
+		Move:                exampleMove,
+		ProposerPlayerIndex: ObserverPlayerIndex,
+		Chest:               chest,
+		reads:               enforcement,
+	}
+	if enforcement.moveWithheld {
+		ctx.Move = &legalProbeSentinelMove{Move: exampleMove}
+	}
+	touchedMove := legalProbeEvaluateTouchesMove(pred, ctx)
+	if touchedMove || (enforcement.violation != "" && enforcement.moveWithheld && legalPathReadsMove(enforcement.violation)) {
+		return fmt.Errorf("move %q: game-registered predicate %q reads properties off the move at evaluation time but declares no move.* (or players[move.*]) path in Reads, so the engine evaluates it without the move and it can never pass — declare every move path the predicate reads in its Reads, or leave Reads unset to derive them from the spec's path args (see legal/doc.go's game-registered predicates section)", moveName, pred.Name)
+	}
+	if enforcement.violation != "" {
+		return fmt.Errorf("move %q: game-registered predicate %q resolves %q, which is not in its declared Reads, so the engine refuses the read and the predicate can never pass — declare it in Reads, or leave Reads unset to derive them from the spec's path args (see legal/doc.go's game-registered predicates section)", moveName, pred.Name, enforcement.violation)
 	}
 	return nil
 }
@@ -883,8 +951,8 @@ func legalProbeUndeclaredMoveReads(moveName string, plan *legalPlan, gameRegiste
 // evalLegalPredicate, whose recover would silently convert the sentinel
 // panic to an Unknown verdict and hide the evidence) and reports whether it
 // panicked with the sentinel payload. Any other panic — or any verdict at
-// all — reports false: the probe's only question is "did evaluation reach
-// the move's properties?", never "did evaluation succeed?".
+// all — reports false. Scope violations are recorded on ctx's enforcement
+// for the caller to inspect.
 func legalProbeEvaluateTouchesMove(pred *LegalPredicate, ctx LegalContext) (touched bool) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -900,172 +968,4 @@ func legalProbeEvaluateTouchesMove(pred *LegalPredicate, ctx LegalContext) (touc
 	}()
 	pred.Evaluate(ctx)
 	return false
-}
-
-// legalMovesPackagePathSuffix is the import-path suffix identifying the
-// framework moves package. Matches moves/default.go's own convention for
-// recognizing moves-package types by reflection.
-const legalMovesPackagePathSuffix = "boardgame/moves"
-
-// legalSupportedMovesBaseTypes is the design spec §5 seam allowlist: the
-// complete set of framework moves-package base types a move may embed and
-// still opt in to declarative legality. Default and CurrentPlayer are the
-// original v1 seam (design spec §2) — they declare their own Legal()
-// overrides, verified equivalent to plan evaluation by
-// TestLegalChainStringFreeze and the CurrentPlayer opt-in tests
-// (moves/legal_plan_test.go). RecordCurrentPlayerChoice inherits that exact
-// CurrentPlayer legality and declares no Legal method of its own. FixUp,
-// FixUpMulti, and StartPhase were added by
-// Task 6 (design spec §5): none of the three declares its own Legal()
-// override — their legality IS Default.Legal, verbatim, so plan evaluation
-// composes exactly as it does for a bare Default-embedding move. This is
-// enforced structurally, not just asserted here: moves/seam_source_test.go
-// parses every moves/*.go with go/parser and fails if any type in this set
-// beyond Default/CurrentPlayer is ever given its own Legal() method — a
-// future override on one of these types must flip that test red, forcing a
-// conscious seam decision (widen deliberately, or don't) rather than silently
-// starting to interleave imperative and declarative evaluation. FixUpMulti
-// specifically required its own proof before joining this set: its
-// AllowMultipleInProgression() override changes move-progression matching,
-// and moves/preconditions_test.go's TestFixUpMultiProgressionAtomEquivalence
-// proves — empirically, against a real repeated-move tape, not just by
-// reading the source — that the "inProgression" declarative atom
-// (moves/catalog_framework.go) and the frozen chain agree on every
-// occurrence, including repeats, because they call the exact same
-// moves.Default.legalMoveInProgression method.
-// MoveComponentToSlot and DrawToPlayer -- the reusable "play a card" and
-// "draw a card" verbs -- join this set on the same terms as the Task 6
-// additions, and for a stronger reason than convenience: neither declares a
-// Legal() of its own AT ALL. Their entire legality is contributed
-// preconditions (legal.MayMoveFirstToSlot / legal.MayMoveToSlot /
-// legal.MayMoveFirstTo) layered on CurrentPlayer's, and each forces
-// LegalPlanEnabled() to true so a plan is always assembled. A game embedding
-// one of them therefore keeps the full declarative surface -- its own
-// WithLegalPreconditions and its own LegalCustom residue -- which is exactly
-// what the four example games that hand-rolled these verbs already relied on
-// and could not have given up to adopt a reusable move.
-var legalSupportedMovesBaseTypes = map[string]bool{
-	"Default":                   true,
-	"CurrentPlayer":             true,
-	"RecordCurrentPlayerChoice": true,
-	"FixUp":                     true,
-	"FixUpMulti":                true,
-	"StartPhase":                true,
-	"MoveComponentToSlot":       true,
-	"DrawToPlayer":              true,
-}
-
-// legalSupportedMovesBaseTypesProse renders legalSupportedMovesBaseTypes as
-// the "only moves.X, moves.Y, and moves.Z support declarative legality" clause
-// that every boot error reporting the seam has to say.
-//
-// DERIVED, NOT HAND-COPIED, and that is the whole point of it. Three boot
-// errors used to spell the list out as a literal, and all three had drifted:
-// they named five types against an allowlist of eight, omitting exactly
-// MoveComponentToSlot and DrawToPlayer -- the two reusable verbs a creator is
-// most likely to want to embed, so the error told them the one thing that
-// would have unblocked them was impossible. The allowlist is the single source
-// of truth for the test (LegalSupportedMovesBaseTypeNames, below) and now for
-// the prose too.
-func legalSupportedMovesBaseTypesProse() string {
-	names := make([]string, 0, len(legalSupportedMovesBaseTypes))
-	for name := range legalSupportedMovesBaseTypes {
-		names = append(names, "moves."+name)
-	}
-	sort.Strings(names)
-	if len(names) < 2 {
-		return strings.Join(names, "")
-	}
-	return strings.Join(names[:len(names)-1], ", ") + ", and " + names[len(names)-1]
-}
-
-// LegalSupportedMovesBaseTypeNames is engine-internal plumbing exposing the
-// design spec §5 seam allowlist (legalSupportedMovesBaseTypes, above) BEYOND
-// the original v1 seam (Default, CurrentPlayer): the framework moves-package
-// base types that (a) are safe to embed and still opt in to declarative
-// legality, and (b) must NOT declare their own Legal() method, because their
-// legality IS moves.Default.Legal, verbatim (see legalSupportedMovesBaseTypes'
-// own doc comment). It exists so moves/seam_source_test.go's structural
-// "these types declare no Legal()" check has a single source of truth to
-// consume instead of a hand-copied duplicate of this set that could
-// silently drift out of sync with the real allowlist when it widens. No
-// caller other than that test should need this. The names are returned in
-// no particular order.
-func LegalSupportedMovesBaseTypeNames() []string {
-	names := make([]string, 0, len(legalSupportedMovesBaseTypes))
-	for name := range legalSupportedMovesBaseTypes {
-		if name == "Default" || name == "CurrentPlayer" {
-			continue
-		}
-		names = append(names, name)
-	}
-	return names
-}
-
-// legalUnsupportedMovesBaseType walks move's anonymous-embed graph looking
-// for an embedded struct type from the framework moves package that is not
-// in legalSupportedMovesBaseTypes (design spec §5's seam). It returns the
-// name of the first such type found, or "" if the move embeds only supported
-// framework types. Detection is by reflection over the embed graph (the
-// spec-offered alternative to a marker-method chain) because it is robust to
-// deep embedding and needs no cooperation from the framework types
-// themselves: a move built on any allowlisted type (or nested combination of
-// them — FixUpMulti embeds FixUp embeds Default, and all three are allowed,
-// so a move built on any of them walks clean) walks clean; a move built on
-// DealCountComponents, FinishTurn, etc. surfaces that type's name.
-func legalUnsupportedMovesBaseType(move Move) string {
-	var found string
-	legalWalkMovesEmbeds(move, func(name string) bool {
-		if !legalSupportedMovesBaseTypes[name] {
-			found = name
-			return true
-		}
-		return false
-	})
-	return found
-}
-
-// legalWalkMovesEmbeds walks move's anonymous-embed graph depth-first,
-// calling visit with the name of every embedded framework moves-package type
-// found (e.g. "Default", "CurrentPlayer", "StartPhase", ...), stopping and
-// returning true as soon as visit returns true. legalUnsupportedMovesBaseType
-// uses it to find the first framework embed outside the supported seam.
-func legalWalkMovesEmbeds(move Move, visit func(name string) bool) bool {
-	seen := make(map[reflect.Type]bool)
-
-	var walk func(t reflect.Type) bool
-	walk = func(t reflect.Type) bool {
-		if t.Kind() == reflect.Ptr {
-			t = t.Elem()
-		}
-		if t.Kind() != reflect.Struct || seen[t] {
-			return false
-		}
-		seen[t] = true
-
-		for i := 0; i < t.NumField(); i++ {
-			field := t.Field(i)
-			if !field.Anonymous {
-				continue
-			}
-			ft := field.Type
-			if ft.Kind() == reflect.Ptr {
-				ft = ft.Elem()
-			}
-			if ft.Kind() != reflect.Struct {
-				continue
-			}
-			if strings.HasSuffix(ft.PkgPath(), legalMovesPackagePathSuffix) {
-				if visit(ft.Name()) {
-					return true
-				}
-			}
-			if walk(ft) {
-				return true
-			}
-		}
-		return false
-	}
-
-	return walk(reflect.TypeOf(move))
 }

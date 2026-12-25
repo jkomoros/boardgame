@@ -59,7 +59,7 @@
       "legal.prop_compare": "requires the current value ({value}) to be {op} {n}",
       "legal.prop_equals": "requires the current value ({value}) to equal {want}",
       "legal.prop_not_equals": "requires the current value ({value}) to not equal {want}",
-      "legal.proposer_not_move_player": "the move's player does not match the proposer",
+      "legal.proposer_not_move_player": "you can only make this move for yourself",
       "legal.proposer_not_your_turn": "{detail}",
       "legal.proposer_target_invalid": "{detail}",
       "legal.seat_not_closed": "that seat is not closed",
@@ -67,7 +67,8 @@
       "legal.stack_constraints": "{detail}",
       "legal.stack_count": "requires the stack's count ({count}) to be {op} {n}",
       "legal.stack_empty": "requires the stack to be empty",
-      "legal.stack_not_empty": "requires the stack to not be empty"
+      "legal.stack_not_empty": "requires the stack to not be empty",
+      "werewolf.eliminated_cannot_vote": "eliminated players cannot vote"
     }
   },
   "moveInputSchemaFingerprint": "sha256:673a642c1f281b46fd84576f285ac3942108c798387b9ca09848e3e51240d749",

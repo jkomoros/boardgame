@@ -41,8 +41,9 @@ seven example games hand-rolled it.
 
 Configure the two stacks with [WithSourceProperty] and
 [WithDestinationProperty], which accept the full stack path grammar -- so
-either end may live on gameState, on the current player, or on the player one
-of the move's own fields names:
+either end may live on gameState, on the move's player ("player.": the
+current player, or during simultaneous play the move's TargetPlayerIndex), or
+on the player one of the move's own fields names:
 
 	auto.MustConfig(
 	    new(movePlaceToken),
@@ -268,6 +269,14 @@ func specsWithout(specs []legal.Spec, name string) []legal.Spec {
 // contributed preconditions, so a plan is assembled whether or not the game
 // authored any specs of its own.
 func (m *MoveComponentToSlot) LegalPlanEnabled() bool {
+	return true
+}
+
+// LegalPlanOnly reports that MoveComponentToSlot has no frozen imperative chain to compare
+// its plan against: its defining check exists only as a contributed
+// precondition. Differential harnesses (package legaltest) skip it; its own
+// golden tests fence it instead.
+func (m *MoveComponentToSlot) LegalPlanOnly() bool {
 	return true
 }
 

@@ -248,8 +248,9 @@ ability to perform host-like actions such as starting the game, reassigning
 teams, or kicking players. The first player seated is automatically marked as
 admin by [moves.SeatPlayer]. [HasGameAdministrator] is the discovery interface.
 [PlayerIsAdmin] is the convenience function. Moves that should be admin-only can
-embed [moves.AdminPlayer] as their base type, or individual moves can be
-configured with [moves.WithRequireAdmin].
+embed [moves.AdminPlayer] as their base type, or [moves.CloseAllSeats] can be
+configured with [moves.WithRequireAdmin]. Either one makes GameAdministrator
+mandatory: NewGameManager refuses a game that admin-gates a move without it.
 
 # FaceUpMarket
 

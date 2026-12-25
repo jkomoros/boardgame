@@ -14,7 +14,6 @@ import (
 
 	"github.com/jkomoros/boardgame"
 	"github.com/jkomoros/boardgame/base"
-	"github.com/jkomoros/boardgame/enum"
 	"github.com/jkomoros/boardgame/legal"
 	"github.com/jkomoros/boardgame/moves"
 )
@@ -25,20 +24,16 @@ type gameDelegate struct {
 	base.GameDelegate
 }
 
-var memoizedDelegateName string
+// delegateName is this package's name, which NewGameManager requires Name()
+// to return. It is computed once, when the package is initialized, so that
+// managers created concurrently read it without racing.
+var delegateName = func() string {
+	pathPieces := strings.Split(reflect.TypeFor[gameDelegate]().PkgPath(), "/")
+	return pathPieces[len(pathPieces)-1]
+}()
 
 func (g *gameDelegate) Name() string {
-
-	//If our package name and delegate.Name() don't match, NewGameManager will
-	//fail with an error. Given they have to be the same, we might as well
-	//just ensure they are actually the same, via a one-time reflection.
-
-	if memoizedDelegateName == "" {
-		pkgPath := reflect.ValueOf(g).Elem().Type().PkgPath()
-		pathPieces := strings.Split(pkgPath, "/")
-		memoizedDelegateName = pathPieces[len(pathPieces)-1]
-	}
-	return memoizedDelegateName
+	return delegateName
 }
 
 func (g *gameDelegate) Description() string {
@@ -161,8 +156,14 @@ func (g *gameDelegate) ConfigurePredicateConstructors() []*legal.PredicateConstr
 			return &legal.Predicate{
 				Name: "checkers.spaceIsBlack",
 				Args: spec.Args,
-				Reads: []legal.Read{
-					{Path: legal.PropPath(field), Facet: boardgame.LegalFacetValues},
+				// No Reads: the engine derives them from the path-shaped
+				// Args (here move.SpaceIndex, so the predicate is
+				// field-dependent) and enforces them — ResolvePath of any
+				// other path, or touching a withheld move, fails closed.
+				// The type contract still names the arg so a non-enum field
+				// is a boot error rather than a runtime Unknown.
+				RequiredReadTypes: map[legal.PropPath]boardgame.PropertyType{
+					legal.PropPath(field): boardgame.TypeEnum,
 				},
 				Cost:             boardgame.LegalCostTrivial,
 				EmittedTemplates: []string{template},
@@ -175,18 +176,11 @@ func (g *gameDelegate) ConfigurePredicateConstructors() []*legal.PredicateConstr
 				// predicates section).
 				EmittedBindings: map[string][]string{template: nil},
 				Evaluate: func(ctx legal.Context) legal.Verdict {
-					val, propType, err := ctx.ResolvePath(legal.PropPath(field))
+					space, err := legal.ResolveEnum(ctx, legal.PropPath(field))
 					if err != nil {
 						return legal.UnknownVerdict(err.Error())
 					}
-					if propType != boardgame.TypeEnum {
-						return legal.UnknownVerdict("checkers.spaceIsBlack: path " + field + " is not an enum property")
-					}
-					ev, ok := val.(enum.ImmutableVal)
-					if !ok || ev == nil {
-						return legal.UnknownVerdict("checkers.spaceIsBlack: path " + field + " resolved to a nil or non-enum value")
-					}
-					if spaceIsBlack(ev.Value().Int()) {
+					if spaceIsBlack(space.Value().Int()) {
 						return legal.PassVerdict()
 					}
 					return legal.FailT(template)
@@ -245,6 +239,25 @@ func (g *gameDelegate) DistributeComponentToStarterStack(state boardgame.Immutab
 		return game.UnusedTokens, nil
 	}
 	return nil, errors.New("Unknown deck")
+}
+
+// BeginSetUp gives the two players their colors, which nothing else sets (a
+// player's Color otherwise stays the enum's default, red, for both, so the
+// black tokens belong to no one). Player 0, the first current player, keeps
+// red, whose tokens are placed at the top; player 1 plays black, from the
+// bottom.
+func (g *gameDelegate) BeginSetUp(state boardgame.State, variant boardgame.Variant) error {
+	_, players := concreteStates(state)
+
+	if err := players[0].Color.SetValue(colorRed); err != nil {
+		return errors.New("Couldn't set player 0's color: " + err.Error())
+	}
+
+	if err := players[1].Color.SetValue(colorBlack); err != nil {
+		return errors.New("Couldn't set player 1's color: " + err.Error())
+	}
+
+	return nil
 }
 
 func (g *gameDelegate) GameEndConditionMet(state boardgame.ImmutableState) bool {

@@ -14,6 +14,7 @@ import (
 	"github.com/jkomoros/boardgame"
 	"github.com/jkomoros/boardgame/base"
 	"github.com/jkomoros/boardgame/behaviors"
+	"github.com/jkomoros/boardgame/legal"
 	"github.com/jkomoros/boardgame/moves"
 )
 
@@ -23,15 +24,16 @@ type gameDelegate struct {
 	base.GameDelegate
 }
 
-var memoizedDelegateName string
+// delegateName is this package's name, which NewGameManager requires Name()
+// to return. It is computed once, when the package is initialized, so that
+// managers created concurrently read it without racing.
+var delegateName = func() string {
+	pathPieces := strings.Split(reflect.TypeFor[gameDelegate]().PkgPath(), "/")
+	return pathPieces[len(pathPieces)-1]
+}()
 
 func (g *gameDelegate) Name() string {
-	if memoizedDelegateName == "" {
-		pkgPath := reflect.ValueOf(g).Elem().Type().PkgPath()
-		pathPieces := strings.Split(pkgPath, "/")
-		memoizedDelegateName = pathPieces[len(pathPieces)-1]
-	}
-	return memoizedDelegateName
+	return delegateName
 }
 
 func (g *gameDelegate) Description() string {
@@ -266,6 +268,7 @@ func (g *gameDelegate) ConfigureMoves() []boardgame.MoveConfig {
 		moves.AddForPhase(phaseDay,
 			auto.MustConfig(
 				new(moveCastVote),
+				moves.WithLegalPreconditions(castVotePreconditions()...),
 				moves.WithChoices("VoteTarget"),
 				moves.WithHelpText("Vote for a player to eliminate."),
 			),
@@ -284,6 +287,7 @@ func (g *gameDelegate) ConfigureMoves() []boardgame.MoveConfig {
 			auto.MustConfig(
 				new(moveCastVote),
 				moves.WithMoveName("Cast Night Vote"),
+				moves.WithLegalPreconditions(castVotePreconditions()...),
 				moves.WithMoveNameSanitization("self:visible,same-role:visible", "Hidden Action"),
 				moves.WithChoices("VoteTarget"),
 				moves.WithHelpText("Werewolves choose a target to eliminate."),
@@ -306,6 +310,28 @@ func (g *gameDelegate) ConfigureMoves() []boardgame.MoveConfig {
 func (g *gameDelegate) ConfigureDecks() map[string]*boardgame.Deck {
 	// Werewolf has no decks/components.
 	return nil
+}
+
+// castVotePreconditions is moveCastVote's declared legality, shared by the day
+// and night installations. It runs after the base's contributed checks and
+// before moveCastVote's LegalCustom. legal.Player() is the voter: the
+// moves.AnyPlayer move's own player (the proposer, or the TargetPlayerIndex an
+// admin votes for).
+func castVotePreconditions() []legal.Spec {
+	return []legal.Spec{
+		legal.PlayerBoolAt(legal.Player(), "Eliminated", false).
+			WithMessage(templateEliminatedCannotVote),
+	}
+}
+
+const templateEliminatedCannotVote = "werewolf.eliminated_cannot_vote"
+
+// ConfigureLegalTemplates supplies the exact legacy text for the declared
+// eliminated-voter gate.
+func (g *gameDelegate) ConfigureLegalTemplates() map[string]string {
+	return map[string]string{
+		templateEliminatedCannotVote: "eliminated players cannot vote",
+	}
 }
 
 // NewDelegate is the primary entry point of the package.

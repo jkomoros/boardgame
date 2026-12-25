@@ -428,7 +428,7 @@ func TestEvalLegalPredicatePanicRecovery(t *testing.T) {
 		}
 		v := evalLegalPredicate(p, LegalContext{Move: nil})
 		assert.For(t).ThatActual(v.Outcome).Equals(LegalUnknown)
-		assert.For(t).ThatActual(v.Reason).Equals("undeclared move read")
+		assert.For(t).ThatActual(strings.HasPrefix(v.Reason, "undeclared move read")).Equals(true)
 	})
 
 	t.Run("nil-Move panic WITH a declared move read is a generic panic, not the special guard", func(t *testing.T) {
@@ -442,7 +442,7 @@ func TestEvalLegalPredicatePanicRecovery(t *testing.T) {
 		}
 		v := evalLegalPredicate(p, LegalContext{Move: nil})
 		assert.For(t).ThatActual(v.Outcome).Equals(LegalUnknown)
-		if v.Reason == "undeclared move read" {
+		if strings.HasPrefix(v.Reason, "undeclared move read") {
 			t.Errorf("expected a generic panic Reason (predicate declared a move.* read), got the undeclared-move-read guard's Reason instead")
 		}
 		assert.For(t).ThatActual(strings.Contains(v.Reason, "declaresMoveButNilAnyway")).Equals(true)
@@ -647,4 +647,41 @@ func TestRequiredComponentFieldsValidateAtBootAndRecurse(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestLegalAnyHonorsAdminBypass pins that an admin policy on an "any" is
+// applied, as it is on every other predicate (GO-BUGS L6): it used to be
+// silently dropped, so legal.Any(...).WithAdminBypass() refused the admin.
+func TestLegalAnyHonorsAdminBypass(t *testing.T) {
+	proposerFail := &LegalPredicateConstructor{
+		Name: "proposerFail",
+		Constructor: func(spec LegalSpec, chest *ComponentChest, resolve func(LegalSpec) (*LegalPredicate, error)) (*LegalPredicate, error) {
+			return &LegalPredicate{
+				Name:         spec.Name,
+				Reads:        []LegalRead{},
+				UsesProposer: true,
+				Cost:         LegalCostTrivial,
+				Evaluate: func(ctx LegalContext) LegalVerdict {
+					return LegalVerdict{Outcome: LegalFail, Message: &LegalMessage{Template: "legal.test_fail"}}
+				},
+			}, nil
+		},
+	}
+	registry := map[string]*LegalPredicateConstructor{"proposerFail": proposerFail}
+
+	spec := LegalSpec{Name: "any", Sub: []LegalSpec{{Name: "proposerFail"}, {Name: "proposerFail"}}}.WithAdminBypass()
+	preds, err := resolveLegalSpecs([]LegalSpec{spec}, registry, nil, nil, nil)
+	assert.For(t).ThatActual(err).IsNil()
+	assert.For(t).ThatActual(preds[0].AdminPolicy).Equals(LegalAdminBypass)
+
+	admin := evalLegalPredicate(preds[0], LegalContext{ProposerPlayerIndex: AdminPlayerIndex})
+	assert.For(t, "admin bypasses the any").ThatActual(admin.Outcome).Equals(LegalPass)
+	player := evalLegalPredicate(preds[0], LegalContext{ProposerPlayerIndex: 0})
+	assert.For(t, "a player is still evaluated").ThatActual(player.Outcome).Equals(LegalFail)
+
+	//An admin bypass on an any whose subs do not depend on the proposer is
+	//refused at boot, exactly like one on a leaf.
+	plain := LegalSpec{Name: "any", Sub: []LegalSpec{{Name: "alwaysFail"}, {Name: "alwaysPass"}}}.WithAdminBypass()
+	_, err = resolveLegalSpecs([]LegalSpec{plain}, legalTestRegistry(), nil, nil, nil)
+	assert.For(t, "bypass without proposer dependence").ThatActual(err).IsNotNil()
 }

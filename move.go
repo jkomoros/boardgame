@@ -420,6 +420,17 @@ func (m *MoveInfo) ConcreteMove() Move {
 	return m.runtime.concreteMove
 }
 
+// Manager returns the GameManager the move's type is installed in, or nil for
+// a move with no installed type (or a nil MoveInfo). Embedded framework moves
+// use it to derive configuration-time facts about the game, such as the
+// shape of its player states.
+func (m *MoveInfo) Manager() *GameManager {
+	if m == nil || m.runtime.moveType == nil {
+		return nil
+	}
+	return m.runtime.moveType.manager
+}
+
 // Version returns the version of this move--or the version that it will be
 // when successfully committed.
 func (m *MoveInfo) Version() int {
