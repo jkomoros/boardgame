@@ -148,6 +148,10 @@ func (t *timer) Start(duration time.Duration, move Move) {
 	t.ID = randomString(timerIDLength, t.statePtr.Rand())
 	t.Deadline = time.Time{}
 	t.Status = timerActive
+	// The intent was just serialized by this binary, so in memory it is at
+	// this binary's stored revision. It is never written with the record: an
+	// embedded move inherits its envelope's revision.
+	intent.Revision = t.statePtr.game.manager.storedRevision()
 	t.Move = intent
 	t.pendingDuration = duration
 	t.pendingDeadline = true
@@ -333,12 +337,43 @@ func timerStorageRecords(state *state) []persistedTimerRecord {
 	result := make([]persistedTimerRecord, 0, len(locations))
 	for _, location := range locations {
 		timer := location.timer
+		move := timer.Move
+		if move != nil && move.Revision != 0 {
+			// An embedded move inherits its envelope's stored revision, so it
+			// is never written with one of its own.
+			unstamped := *move
+			unstamped.Revision = 0
+			move = &unstamped
+		}
 		result = append(result, persistedTimerRecord{
 			Ref: location.ref, ID: timer.ID, Generation: timer.Generation,
-			Deadline: timer.Deadline, Status: timer.Status, Move: timer.Move,
+			Deadline: timer.Deadline, Status: timer.Status, Move: move,
 		})
 	}
 	return result
+}
+
+// adoptTimerMoveRevisions gives each durable timer's embedded completion move
+// the stored revision of the envelope it was read from, so that inflating it
+// later goes through the same guard as any other stored move. An embedded move
+// that carries a revision of its own which disagrees with its envelope is
+// refused. The records are modified in place; they were just decoded and are
+// not shared.
+func (g *GameManager) adoptTimerMoveRevisions(records []persistedTimerRecord, version, envelopeRevision int) error {
+	for _, record := range records {
+		if record.Move == nil {
+			continue
+		}
+		if record.Move.Revision != 0 && record.Move.Revision != envelopeRevision {
+			return &StoredRevisionError{
+				GameType: g.delegate.Name(), Version: version, Kind: StoredRecordTimerMove,
+				StoredRevision: record.Move.Revision, BinaryRevision: g.storedRevision(),
+				Reason: ErrStoredRevisionInvalid,
+			}
+		}
+		record.Move.Revision = envelopeRevision
+	}
+	return nil
 }
 
 func finalizeTimerDeadlines(state *state, now time.Time) error {
@@ -382,6 +417,36 @@ func validateTimerGuard(state *state, guard *timerGuard) error {
 		return errors.New("timer completion was stale or already handled")
 	}
 	return nil
+}
+
+// activeTimerByIdentity finds the active timer in state with the guard's ID
+// and generation, wherever it lives. Unlike validateTimerGuard it does not
+// trust the guard's Ref, which is only used to choose between candidates in
+// the (never expected) case that more than one timer shares the identity.
+func activeTimerByIdentity(state *state, guard *timerGuard) (timerLocation, error) {
+	locations, err := timerLocations(state)
+	if err != nil {
+		return timerLocation{}, err
+	}
+	var matches []timerLocation
+	for _, location := range locations {
+		timer := location.timer
+		if !timer.Active() || timer.ID != guard.ID || timer.Generation != guard.Generation {
+			continue
+		}
+		if location.ref == guard.Ref {
+			return location, nil
+		}
+		matches = append(matches, location)
+	}
+	switch len(matches) {
+	case 0:
+		return timerLocation{}, errors.New("timer completion was stale or already handled")
+	case 1:
+		return matches[0], nil
+	default:
+		return timerLocation{}, errors.New("timer completion matched more than one timer")
+	}
 }
 
 func consumeTimer(state *state, guard *timerGuard) error {
@@ -778,18 +843,24 @@ func (t *timerManager) resolveRecord(record *timerRecord) (*Game, Move, bool, er
 	if !ok || state == nil {
 		return nil, nil, true, errors.New("timer game had no mutable current state")
 	}
-	if err := validateTimerGuard(state, record.guard); err != nil {
+	// A wakeup is matched to the loaded state's timer by ID and generation.
+	// The Ref it was scheduled with may have been read from a raw stored blob
+	// (TimerWakeupsFromStateStorage) and so may name the property as it was
+	// stored, not as the loaded state knows it. The loaded state's ref wins.
+	location, err := activeTimerByIdentity(state, record.guard)
+	if err != nil {
 		return nil, nil, false, err
 	}
-	persisted, err := timerAtRef(state, record.guard.Ref)
-	if err != nil || persisted.Move == nil {
+	if location.timer.Move == nil {
 		return nil, nil, false, errors.New("timer completion move was unavailable")
 	}
-	move, err := persisted.Move.inflateForState(game, state)
+	guard := &timerGuard{Ref: location.ref, ID: record.guard.ID, Generation: record.guard.Generation}
+	record.guard = guard
+	move, err := location.timer.Move.inflateForState(game, state)
 	if err != nil {
 		return nil, nil, true, err
 	}
-	move.Info().timerGuard = record.guard
+	move.Info().timerGuard = guard
 	return game, move, false, nil
 }
 

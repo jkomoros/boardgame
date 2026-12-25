@@ -74,20 +74,171 @@ func TestTableLeaseTransferMigrationRoundTrip(t *testing.T) {
 			t.Errorf("restore latest migration: %v", err)
 		}
 	}()
-	if err := migrations.Steps(-1); err != nil {
+	// Target 0023 by number: stepping down one from the latest migration
+	// stopped reaching it when 0024 landed.
+	if err := migrations.Migrate(22); err != nil {
 		t.Fatal(err)
 	}
 	available, err := manager.companionTableTransferColumnsAvailable()
 	if err != nil || available {
 		t.Fatalf("0023 down availability/error = %t/%v", available, err)
 	}
-	if err := migrations.Steps(1); err != nil {
+	if err := migrations.Migrate(23); err != nil {
 		t.Fatal(err)
 	}
 	available, err = manager.companionTableTransferColumnsAvailable()
 	if err != nil || !available {
 		t.Fatalf("0023 up availability/error = %t/%v", available, err)
 	}
+}
+
+// TestMoveRevisionMigrationCompatibility runs the moves compatibility code
+// against a real database on both sides of migration 0026: without the
+// Revision column (0025) moves save and read as stored revision 0 and a
+// non-zero revision is refused; with it (0026) the revision round-trips; and
+// the down migration returns to the first behavior.
+func TestMoveRevisionMigrationCompatibility(t *testing.T) {
+	if _, err := net.DialTimeout("tcp", "localhost:3306", 200*time.Millisecond); err != nil {
+		t.Skip("MySQL not available at localhost:3306")
+	}
+	db, err := connect.Db(testDSN, true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	migrations, err := connect.Migrations(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer migrations.Close()
+	if err := migrations.Migrate(25); err != nil && err != migrate.ErrNoChange {
+		t.Fatal(err)
+	}
+
+	connectStorage := func() *StorageManager {
+		t.Helper()
+		storage := NewStorageManager(true)
+		if err := storage.Connect(testDSN); err != nil {
+			t.Fatal(err)
+		}
+		return storage
+	}
+	storage := connectStorage()
+	defer func() {
+		storage.Close()
+		cleanup := connectStorage()
+		cleanup.CleanUp()
+		cleanup.Close()
+	}()
+
+	created := time.Now().Truncate(time.Second)
+	head := &boardgame.GameStorageRecord{
+		Name: "storedrevisiontest", ID: "0123456789abcdef", SecretSalt: "salt",
+		Created: created, Modified: created, NumPlayers: 2, Agents: []string{"", ""},
+	}
+	if err := storage.SaveGameAndCurrentState(head, boardgame.StateStorageRecord(`{}`), nil); err != nil {
+		t.Fatal(err)
+	}
+	save := func(storage *StorageManager, revision int) error {
+		t.Helper()
+		next := *head
+		next.Version++
+		move := &boardgame.MoveStorageRecord{
+			Name: "Stored Revision Test", Version: next.Version, Initiator: next.Version,
+			Phase: 2, Proposer: 1, Timestamp: created.Add(time.Duration(next.Version) * time.Second),
+			Blob: []byte(`{"A":1}`), Revision: revision,
+		}
+		if err := storage.SaveGameAndCurrentState(&next, boardgame.StateStorageRecord(`{}`), move); err != nil {
+			return err
+		}
+		head = &next
+		return nil
+	}
+	// requireMoves checks every stored move, through Move and through Moves.
+	requireMoves := func(storage *StorageManager, wantRevisions ...int) {
+		t.Helper()
+		moves, err := storage.Moves(head.ID, 0, len(wantRevisions))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(moves) != len(wantRevisions) {
+			t.Fatalf("Moves returned %d records; want %d", len(moves), len(wantRevisions))
+		}
+		for i, want := range wantRevisions {
+			version := i + 1
+			move, err := storage.Move(head.ID, version)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, got := range []*boardgame.MoveStorageRecord{move, moves[i]} {
+				if got.Revision != want {
+					t.Errorf("move %d has stored revision %d; want %d", version, got.Revision, want)
+				}
+				if got.Name != "Stored Revision Test" || got.Version != version || got.Initiator != version ||
+					got.Phase != 2 || got.Proposer != 1 || string(got.Blob) != `{"A":1}` ||
+					!got.Timestamp.Equal(created.Add(time.Duration(version)*time.Second)) {
+					t.Errorf("move %d did not round-trip: %+v", version, got)
+				}
+			}
+		}
+	}
+	requireColumn := func(storage *StorageManager, want bool) {
+		t.Helper()
+		available, err := storage.moveRevisionColumnAvailable()
+		if err != nil || available != want {
+			t.Fatalf("moves.Revision availability/error = %t/%v; want %t", available, err, want)
+		}
+	}
+
+	// At 0025 there is no Revision column.
+	requireColumn(storage, false)
+	if err := save(storage, 0); err != nil {
+		t.Fatal("couldn't save a move before migration 0026: ", err)
+	}
+	requireMoves(storage, 0)
+	if err := save(storage, 3); err == nil {
+		t.Fatal("a move with a stored revision was saved without a column to hold it")
+	}
+	stored, err := storage.Game(head.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Version != 1 {
+		t.Fatalf("refused move save left the game at version %d; want 1", stored.Version)
+	}
+	requireMoves(storage, 0)
+
+	// Up to 0026: the same live storage manager picks the column up.
+	if err := migrations.Migrate(26); err != nil {
+		t.Fatal(err)
+	}
+	requireColumn(storage, true)
+	if err := save(storage, 3); err != nil {
+		t.Fatal("couldn't save a move with a stored revision after migration 0026: ", err)
+	}
+	if err := save(storage, 0); err != nil {
+		t.Fatal(err)
+	}
+	requireMoves(storage, 0, 3, 0)
+
+	// Down to 0025 again. A binary that has seen the column keeps selecting
+	// it, so (as the README says) only a fresh one may run against it.
+	if err := migrations.Migrate(25); err != nil {
+		t.Fatal(err)
+	}
+	storage.Close()
+	storage = connectStorage()
+	requireColumn(storage, false)
+	requireMoves(storage, 0, 0, 0)
+	if err := save(storage, 0); err != nil {
+		t.Fatal("couldn't save a move after the 0026 down migration: ", err)
+	}
+	requireMoves(storage, 0, 0, 0, 0)
+
+	if err := migrations.Up(); err != nil && err != migrate.ErrNoChange {
+		t.Fatal(err)
+	}
+	requireMoves(storage, 0, 0, 0, 0)
 }
 
 // If outputTables is true, then will print create_tables.sql
@@ -165,6 +316,9 @@ func TestStorageManager(t *testing.T) {
 	test.Test(func() test.StorageManager {
 		return GetTestDatabase(t)
 	}, "mysql", testDSN, t)
+	test.SequentialGameVersionTest(func() test.StorageManager {
+		return GetTestDatabase(t)
+	}, testDSN, t)
 
 }
 

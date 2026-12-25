@@ -598,3 +598,152 @@ func TestForceNextTimerWithError(t *testing.T) {
 	}
 	manager.Internals().Close()
 }
+
+// durableTimerWakeupAfterRestart freezes a game with an active durable timer
+// and returns a fresh manager over the same storage, plus the wakeup storage
+// reports for that timer. The returned manager's scheduler is empty.
+func durableTimerWakeupAfterRestart(t *testing.T) (restarted *GameManager, gameID string, version int, wakeup TimerWakeup) {
+	t.Helper()
+	storage := newTestStorageManager()
+	manager, game := durableTimerTestGame(t, storage)
+	gameID, version = game.ID(), game.Version()
+	manager.freezeGame(game)
+
+	restarted, err := NewGameManager(durableTimerTestDelegate(), storage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restarted.Internals().UseManualTimers()
+	wakeups, err := storage.TimerWakeups(restarted.Delegate().Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(wakeups) != 1 {
+		t.Fatalf("storage reported %d wakeups; want 1", len(wakeups))
+	}
+	return restarted, gameID, version, wakeups[0]
+}
+
+// A wakeup read from a raw stored blob may name the timer's property as it was
+// stored, which need not be what the loaded state calls it. It is matched to
+// the loaded state's timer by ID and generation; the loaded state's ref wins.
+func TestTimerWakeupResolvesByIDAndGenerationNotRef(t *testing.T) {
+	restarted, gameID, version, wakeup := durableTimerWakeupAfterRestart(t)
+	storedRef := wakeup.Ref
+	wakeup.Ref.PropName = "TimerBeforeItWasRenamed"
+	wakeup.Ref.Group = StateGroupPlayer
+	wakeup.Ref.PlayerIndex = 1
+	if wakeup.Ref == storedRef {
+		t.Fatal("test did not change the wakeup's ref")
+	}
+	if err := restarted.timers.RestoreWakeups([]TimerWakeup{wakeup}); err != nil {
+		t.Fatal(err)
+	}
+
+	fired, err := restarted.timers.ForceNextTimerWithError()
+	if !fired || err != nil {
+		t.Fatalf("wakeup with a stale ref did not fire: fired %v, err %v", fired, err)
+	}
+	reloaded := restarted.ModifiableGame(gameID)
+	if reloaded == nil {
+		t.Fatal("timer did not load the cold game")
+	}
+	if reloaded.Version() != version+1 {
+		t.Fatalf("timer completion left the game at version %d; want %d", reloaded.Version(), version+1)
+	}
+	reloadedState, _ := concreteStates(reloaded.CurrentState())
+	if reloadedState.Timer.Active() {
+		t.Fatal("successfully fired timer remained active")
+	}
+	if restarted.timers.ForceNextTimer() {
+		t.Fatal("timer completion was scheduled more than once")
+	}
+}
+
+// Matching by identity does not weaken the generation check: a wakeup for a
+// generation the loaded state no longer has is rejected, with either ref, and
+// the timer the loaded state does have still fires exactly once.
+func TestTimerWakeupWithStaleGenerationIsRejected(t *testing.T) {
+	for _, test := range []struct {
+		description string
+		staleRef    bool
+	}{
+		{"ref as loaded", false},
+		{"ref differs from loaded", true},
+	} {
+		t.Run(test.description, func(t *testing.T) {
+			restarted, gameID, version, wakeup := durableTimerWakeupAfterRestart(t)
+			wakeup.Generation++
+			if test.staleRef {
+				wakeup.Ref.PropName = "TimerBeforeItWasRenamed"
+			}
+			if err := restarted.timers.RestoreWakeups([]TimerWakeup{wakeup}); err != nil {
+				t.Fatal(err)
+			}
+
+			fired, err := restarted.timers.ForceNextTimerWithError()
+			if !fired {
+				t.Fatal("restored wakeup was not scheduled")
+			}
+			if err == nil {
+				t.Fatal("wakeup for a stale generation unexpectedly committed")
+			}
+			reloaded := restarted.ModifiableGame(gameID)
+			if reloaded == nil {
+				t.Fatal("could not load the game")
+			}
+			if reloaded.Version() != version {
+				t.Fatalf("stale wakeup advanced the game to version %d", reloaded.Version())
+			}
+			reloadedState, _ := concreteStates(reloaded.CurrentState())
+			if !reloadedState.Timer.Active() {
+				t.Fatal("stale wakeup consumed the current timer")
+			}
+
+			// Loading the game reconciled the scheduler with the durable
+			// timer, which is still owed exactly one completion.
+			fired, err = restarted.timers.ForceNextTimerWithError()
+			if !fired || err != nil {
+				t.Fatalf("current timer did not fire after the stale wakeup: fired %v, err %v", fired, err)
+			}
+			if reloaded.Version() != version+1 {
+				t.Fatalf("current timer left the game at version %d; want %d", reloaded.Version(), version+1)
+			}
+			if restarted.timers.ForceNextTimer() {
+				t.Fatal("timer completion was scheduled more than once")
+			}
+		})
+	}
+}
+
+// A wakeup for a finished game is rejected whatever its ref says.
+func TestTimerWakeupForFinishedGameIsRejected(t *testing.T) {
+	manager, game := durableTimerTestGame(t, newTestStorageManager())
+	record := manager.timers.popNext(true)
+	if record == nil || record.guard == nil {
+		t.Fatal("fixture did not pop its durable timer")
+	}
+	staleRef := *record.guard
+	staleRef.Ref.PropName = "TimerBeforeItWasRenamed"
+	record.guard = &staleRef
+
+	move := game.MoveByName("Test").(*testMove)
+	move.ScoreIncrement = 5
+	if err := <-game.ProposeMove(move, game.CurrentState().CurrentPlayerIndex()); err != nil {
+		t.Fatal(err)
+	}
+	if !game.Finished() {
+		t.Fatal("fixture move did not finish the game")
+	}
+	version := game.Version()
+
+	if err := manager.timers.fire(record); err == nil {
+		t.Fatal("wakeup for a finished game was not rejected")
+	}
+	if game.Version() != version {
+		t.Fatal("wakeup for a finished game advanced it")
+	}
+	if manager.timers.ForceNextTimer() {
+		t.Fatal("wakeup for a finished game was retried")
+	}
+}

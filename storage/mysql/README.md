@@ -52,6 +52,27 @@ first return every instance to a compatibility-capable binary, then run the
 0023 down migration. Never remove the columns while a transfer-capable binary
 is actively creating transfers.
 
+## Rolling deployment of migration 0026
+
+Migration 0026 adds `moves.Revision`, the stored revision of a move record
+(see `boardgame.StoredRevisionDelegate`). Deploy it in this order when more
+than one server instance may be live:
+
+1. Deploy binaries containing the 0026 compatibility code to every instance
+   while the database is still at 0025. They read and write moves through an
+   explicit column list, so every move reads as stored revision 0. Saving a
+   move with a non-zero revision fails until the migration is applied; nothing
+   writes one yet.
+2. After every older binary has drained, run `boardgame-util db up`.
+
+Do not apply 0026 while pre-compatibility binaries are still running: those
+binaries used `SELECT *` on `moves` and cannot decode the additional column.
+To roll back past the compatibility binaries, first run the 0026 down
+migration with no compatibility-capable binary live (a binary that has seen
+the column keeps selecting it), then deploy the older binary. The down
+migration discards stored revisions, so never run it once any move has been
+saved with a non-zero revision.
+
 # Updating the database structure
 
 When making a change to the database structure, create two files in mysql/migrations, named `NNNN_<name-of-change>.down.sql` and `NNNN_<name-of-change>.up.sql` where `NNNN` is the next sequence number. (Don't forget to add them with `git add`)

@@ -274,6 +274,10 @@ func NewGameManager(delegate GameDelegate, storage StorageManager) (*GameManager
 		return nil, errors.New("that delegate has already been associated with another game manager")
 	}
 
+	if storedRevisionOf(delegate) < 0 {
+		return nil, errors.New("the delegate's StoredRevision must not be negative")
+	}
+
 	matched, err := regexp.MatchString(`^[0-9a-zA-Z]+$`, delegate.Name())
 
 	if err != nil {
@@ -1085,6 +1089,9 @@ type refriedState struct {
 	SecretMoveCount map[string][]int
 	Timers          []persistedTimerRecord
 	Version         int
+	// Revision is the stored revision the envelope was written at. Absent
+	// means 0. See StoredRevisionDelegate.
+	Revision int
 }
 
 // playerStateConstructor is a simple wrapper around
@@ -1209,6 +1216,16 @@ func (g *GameManager) stateFromRecord(record StateStorageRecord, version int) (*
 	//it. (It's always implied, and it's just a random thing in state blobs that
 	//changes that doens't need to)
 	refried.Version = version
+
+	//Refuse an envelope this binary does not know how to read before any of
+	//its payload is unmarshalled into the current structs, which would
+	//silently drop or zero whatever changed shape.
+	if err := g.checkStoredRevision(StoredRecordState, "", version, refried.Revision); err != nil {
+		return nil, err
+	}
+	if err := g.adoptTimerMoveRevisions(refried.Timers, version, refried.Revision); err != nil {
+		return nil, err
+	}
 
 	result, err := g.emptyState(len(refried.Players))
 

@@ -34,6 +34,12 @@ type MoveStorageRecord struct {
 	Timestamp time.Time
 	//The actual JSON serialized blob representing the properties of the move.
 	Blob json.RawMessage
+	//Revision is the stored revision the record was written at; see
+	//StoredRevisionDelegate. It is omitted when zero, so records of games that
+	//have never changed their persisted shape are unchanged. StorageManagers
+	//must round-trip it. A move embedded in a durable timer does not store
+	//it: it inherits the revision of the state envelope it is stored in.
+	Revision int `json:",omitempty"`
 }
 
 // Inflate takes a move storage record and turns it into a move associated with
@@ -54,6 +60,13 @@ func (m *MoveStorageRecord) inflateForState(game *Game, state ImmutableState) (M
 
 	if game == nil {
 		return nil, errors.New("Game was nil")
+	}
+
+	//Refuse a record this binary does not know how to read before looking its
+	//move type up by name or unmarshalling its payload into the current
+	//struct.
+	if err := game.manager.checkStoredRevision(StoredRecordMove, game.ID(), m.Version, m.Revision); err != nil {
+		return nil, err
 	}
 
 	move := game.MoveByNameForState(m.Name, state)

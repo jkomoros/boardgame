@@ -60,7 +60,104 @@ func Test(factory StorageManagerFactory, testName string, connectConfig string, 
 	ProposalFrontierTest(factory, connectConfig, t)
 	AtomicGameStateMoveTest(factory, connectConfig, t)
 	TimerWakeupStorageTest(factory, connectConfig, t)
+	StoredRevisionRoundTripTest(factory, connectConfig, t)
 
+}
+
+// StoredRevisionRoundTripTest verifies that a backend returns the stored
+// revision of a move record and of a state envelope exactly as they were
+// saved, and that a record saved without one comes back without one. See
+// boardgame.StoredRevisionDelegate.
+func StoredRevisionRoundTripTest(factory StorageManagerFactory, connectConfig string, t *testing.T) {
+	storage := factory()
+	defer storage.Close()
+	defer storage.CleanUp()
+	if err := storage.Connect(connectConfig); err != nil {
+		t.Fatal("Unexpected error connecting: ", err)
+	}
+	manager, err := boardgame.NewGameManager(tictactoe.NewDelegate(), storage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.Internals().Close()
+	game, err := manager.NewDefaultGame()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	stateRevision := func(record boardgame.StateStorageRecord) int {
+		t.Helper()
+		var envelope struct{ Revision int }
+		if err := json.Unmarshal(record, &envelope); err != nil {
+			t.Fatal(err)
+		}
+		return envelope.Revision
+	}
+	var envelope map[string]json.RawMessage
+	if err := json.Unmarshal(game.CurrentState().StorageRecord(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+
+	// Save two further versions directly: one stamped with a revision, then
+	// one with none, so both orders of the filesystem diff are exercised.
+	head := game.StorageRecord()
+	firstVersion := head.Version
+	for _, revision := range []int{3, 0} {
+		head.Version++
+		if revision == 0 {
+			delete(envelope, "Revision")
+		} else {
+			envelope["Revision"] = json.RawMessage(strconv.Itoa(revision))
+		}
+		state, err := json.Marshal(envelope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		move := &boardgame.MoveStorageRecord{
+			Name:      "Stored Revision Test",
+			Version:   head.Version,
+			Initiator: head.Version,
+			Timestamp: head.Created.Add(time.Duration(head.Version) * time.Second),
+			Blob:      json.RawMessage(`{}`),
+			Revision:  revision,
+		}
+		if err := storage.SaveGameAndCurrentState(head, state, move); err != nil {
+			t.Fatal("couldn't save a record with stored revision ", revision, ": ", err)
+		}
+	}
+
+	for i, want := range []int{3, 0} {
+		version := firstVersion + 1 + i
+		move, err := storage.Move(game.ID(), version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if move.Revision != want {
+			t.Errorf("move %d came back with stored revision %d; want %d", version, move.Revision, want)
+		}
+		state, err := storage.State(game.ID(), version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := stateRevision(state); got != want {
+			t.Errorf("state %d came back with stored revision %d; want %d", version, got, want)
+		}
+	}
+
+	moves, err := storage.Moves(game.ID(), firstVersion, firstVersion+2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(moves) != 2 || moves[0].Revision != 3 || moves[1].Revision != 0 {
+		t.Errorf("Moves did not round-trip stored revisions 3 then 0: %+v", moves)
+	}
+	state, err := storage.State(game.ID(), firstVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := stateRevision(state); got != 0 {
+		t.Errorf("a state saved by the engine came back with stored revision %d", got)
+	}
 }
 
 // TimerWakeupStorageTest verifies every first-party backend exposes its

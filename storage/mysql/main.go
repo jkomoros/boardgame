@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-gorp/gorp"
@@ -53,6 +54,13 @@ const userNotInQuery = "not exists (select * from players where GameID = g.ID an
 const tableLeaseBaseColumns = "GameID, Generation, DeviceID, SecretDigest, HolderUserID, Expires"
 const tableLeaseAllColumns = tableLeaseBaseColumns + ", TransferID, TransferTokenDigest, TransferCodeDigest, TransferExpires, TransferTargetDeviceID, PreviousDeviceID, TransitionKind"
 
+// moveBaseColumns are the columns of the moves table from before migration
+// 0026 added Revision. A binary with this compatibility code reads and writes
+// moves through explicit column lists, so it runs unchanged against a database
+// at 0025 (rows read as stored revision 0) and at 0026.
+const moveBaseColumns = "`ID`, `GameID`, `Version`, `Initiator`, `Timestamp`, `Phase`, `Proposer`, `Name`, `Blob`"
+const moveAllColumns = moveBaseColumns + ", `Revision`"
+
 const emptySlotsQuery = "(g.NumPlayers > coalesce(c.NumActivePlayers, 0) + g.NumAgents)"
 
 const combinedHasSlots = baseCombinedSelectQuery + ` from games as g
@@ -76,6 +84,9 @@ type StorageManager struct {
 	//The config string that we were provided in connect.
 	config    string
 	connected bool
+	// moveRevisionColumn latches true once migration 0026's moves.Revision
+	// column has been seen. See moveRevisionColumnAvailable.
+	moveRevisionColumn atomic.Bool
 }
 
 // NewStorageManager returns a new storage manager. Does most of its set-up
@@ -197,7 +208,7 @@ func (s *StorageManager) TimerWakeups(gameName string) ([]boardgame.TimerWakeup,
 		GameID string
 		Blob   string
 	}
-	_, err := s.dbMap.Select(&records, "select g.ID as GameID, s.Blob as Blob from "+tableGames+
+	_, err := s.dbMap.Select(&records, "select g.ID as GameID, s.`Blob` as `Blob` from "+tableGames+
 		" g join "+tableStates+" s on s.GameID = g.ID and s.Version = g.Version where g.Name = ? and g.Finished = 0", gameName)
 	if err != nil && err != sql.ErrNoRows {
 		return nil, errors.New("Couldn't discover durable timers: " + err.Error())
@@ -226,7 +237,12 @@ func (s *StorageManager) Moves(gameID string, fromVersion, toVersion int) ([]*bo
 		fromVersion = fromVersion - 1
 	}
 
-	_, err := s.dbMap.Select(&moves, "select * from "+tableMoves+" where GameID=? and Version>? and Version<=? order by Version", gameID, fromVersion, toVersion)
+	columns, err := s.moveColumns()
+	if err != nil {
+		return nil, errors.New("Couldn't inspect moves table: " + err.Error())
+	}
+
+	_, err = s.dbMap.Select(&moves, "select "+columns+" from "+tableMoves+" where GameID=? and Version>? and Version<=? order by Version", gameID, fromVersion, toVersion)
 
 	if err == sql.ErrNoRows {
 		return nil, errors.New("No moves returned")
@@ -254,7 +270,12 @@ func (s *StorageManager) Move(gameID string, version int) (*boardgame.MoveStorag
 
 	var move moveStorageRecord
 
-	err := s.dbMap.SelectOne(&move, "select * from "+tableMoves+" where GameID=? and Version=?", gameID, version)
+	columns, err := s.moveColumns()
+	if err != nil {
+		return nil, errors.New("Couldn't inspect moves table: " + err.Error())
+	}
+
+	err = s.dbMap.SelectOne(&move, "select "+columns+" from "+tableMoves+" where GameID=? and Version=?", gameID, version)
 
 	if err == sql.ErrNoRows {
 		return nil, errors.New("No such state")
@@ -265,6 +286,37 @@ func (s *StorageManager) Move(gameID string, version int) (*boardgame.MoveStorag
 	}
 
 	return (&move).ToStorageRecord(), nil
+}
+
+// moveRevisionColumnAvailable reports whether migration 0026 has added the
+// moves.Revision column. Once the column has been seen it is not looked for
+// again: it is only removed by the down migration, which must not be run while
+// a binary that has seen it is live.
+func (s *StorageManager) moveRevisionColumnAvailable() (bool, error) {
+	if s.moveRevisionColumn.Load() {
+		return true, nil
+	}
+	var count int
+	err := s.db.QueryRow("select count(*) from information_schema.columns where table_schema = database() and table_name = ? and column_name = 'Revision'", tableMoves).Scan(&count)
+	if err != nil {
+		return false, err
+	}
+	if count == 1 {
+		s.moveRevisionColumn.Store(true)
+	}
+	return count == 1, nil
+}
+
+// moveColumns is the explicit column list to select moves with.
+func (s *StorageManager) moveColumns() (string, error) {
+	available, err := s.moveRevisionColumnAvailable()
+	if err != nil {
+		return "", err
+	}
+	if available {
+		return moveAllColumns, nil
+	}
+	return moveBaseColumns, nil
 }
 
 // Game returns the given Game
@@ -565,7 +617,17 @@ func (s *StorageManager) SaveGameAndCurrentState(game *boardgame.GameStorageReco
 		}
 
 	} else {
-		//Need to update
+		//Need to update. Lock the durable head and require this save to be
+		//its next version: with no unique index on states, nothing else
+		//stops a duplicate or skipped version from being stored.
+		storedVersion, err := tx.SelectInt("select Version from "+tableGames+" where ID=? for update", game.ID)
+		if err != nil {
+			return errors.New("Couldn't inspect game version: " + err.Error())
+		}
+		if int64(version) != storedVersion+1 {
+			return errors.New("Couldn't update game: version " + strconv.Itoa(version) + " does not follow stored version " + strconv.FormatInt(storedVersion, 10))
+		}
+
 		updated, err := tx.Update(gameRecord)
 
 		if err != nil {
@@ -584,7 +646,19 @@ func (s *StorageManager) SaveGameAndCurrentState(game *boardgame.GameStorageReco
 	}
 
 	if moveRecord != nil {
-		err = tx.Insert(moveRecord)
+		revisionColumn, revisionErr := s.moveRevisionColumnAvailable()
+		switch {
+		case revisionErr != nil:
+			err = revisionErr
+		case revisionColumn:
+			err = tx.Insert(moveRecord)
+		case moveRecord.Revision != 0:
+			err = errors.New("stored revision migration 0026 is not applied")
+		default:
+			_, err = tx.Exec("insert into "+tableMoves+" (`GameID`, `Version`, `Initiator`, `Timestamp`, `Phase`, `Proposer`, `Name`, `Blob`) values (?, ?, ?, ?, ?, ?, ?, ?)",
+				moveRecord.GameID, moveRecord.Version, moveRecord.Initiator, moveRecord.Timestamp,
+				moveRecord.Phase, moveRecord.Proposer, moveRecord.Name, moveRecord.Blob)
+		}
 
 		if err != nil {
 			return errors.New("couldn't insert move: " + err.Error())
@@ -613,7 +687,17 @@ func (s *StorageManager) SaveProposalFrontier(gameID string, stateVersion, front
 	if err != nil {
 		return err
 	}
-	if count != 1 {
+	if count == 1 {
+		return nil
+	}
+	// MySQL reports rows changed, not rows matched, so writing the marker a
+	// game head already carries affects no rows. Only a head that is missing
+	// or at another version is stale.
+	var matched int
+	if err := s.db.QueryRow("select count(*) from "+tableGames+" where ID=? and Version=? and ProposalFrontierVersion=? and ProposalFrontierKnown=?", gameID, stateVersion, frontierVersion, known).Scan(&matched); err != nil {
+		return err
+	}
+	if matched != 1 {
 		return errors.New("proposal frontier used a stale or missing game version")
 	}
 	return nil
