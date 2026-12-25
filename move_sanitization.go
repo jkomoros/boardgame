@@ -120,6 +120,13 @@ func (g *Game) MoveJSONForPlayer(player PlayerIndex, record *MoveStorageRecord) 
 	if g == nil {
 		return nil, errors.New("game was nil")
 	}
+	//The record may come straight from storage, at an older stored revision,
+	//under a name the move no longer has. Everything below reads the upgraded
+	//copy.
+	record, err := g.manager.migratedMoveRecord(StoredRecordMove, g.ID(), record)
+	if err != nil {
+		return nil, err
+	}
 	if record.Version < 1 {
 		return nil, errors.New("move record version must be positive")
 	}

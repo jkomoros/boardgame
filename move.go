@@ -394,7 +394,18 @@ func StorageRecordForMove(move Move, currentPhase enum.EnumKey, proposer PlayerI
 		Phase:     currentPhase,
 		Proposer:  proposer,
 		Blob:      blob,
+		Revision:  storedRevisionOfMove(move),
 	}
+}
+
+// storedRevisionOfMove is the stored revision to stamp on the record of a
+// move this binary just serialized: its delegate's. See StoredRevisions.
+func storedRevisionOfMove(move Move) int {
+	info := move.Info()
+	if info == nil || info.runtime.moveType == nil || info.runtime.moveType.manager == nil {
+		return 0
+	}
+	return info.runtime.moveType.manager.storedRevision()
 }
 
 // Name returns the name of the move type that this move is, based on the value

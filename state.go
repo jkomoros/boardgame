@@ -1191,7 +1191,7 @@ func (s *state) committed() {
 }
 
 func (s *state) StorageRecord() StateStorageRecord {
-	record, _ := s.customMarshalJSON(stateJSONOptions{Indent: true, Timers: true})
+	record, _ := s.customMarshalJSON(stateJSONOptions{Indent: true, Timers: true, StoredRevision: true})
 	return record
 }
 
@@ -1200,6 +1200,9 @@ type stateJSONOptions struct {
 	Indent     bool
 	Visibility bool
 	Timers     bool
+	// StoredRevision stamps the delegate's stored revision, when it is not
+	// zero. Only the storage record sets it.
+	StoredRevision bool
 }
 
 func (s *state) customMarshalJSON(options stateJSONOptions) ([]byte, error) {
@@ -1220,6 +1223,14 @@ func (s *state) customMarshalJSON(options stateJSONOptions) ([]byte, error) {
 	}
 	if options.Timers {
 		obj["Timers"] = timerStorageRecords(s)
+	}
+	//The stamp is written only to storage, and only when it is not zero, so
+	//a game that has never changed its persisted shape stores exactly the
+	//bytes it always did. See StoredRevisions.
+	if options.StoredRevision && s.manager != nil {
+		if revision := s.manager.storedRevision(); revision != 0 {
+			obj["Revision"] = revision
+		}
 	}
 
 	//We emit the secretMoveCount only when the state isn't sanitized. Any

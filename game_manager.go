@@ -274,8 +274,8 @@ func NewGameManager(delegate GameDelegate, storage StorageManager) (*GameManager
 		return nil, errors.New("that delegate has already been associated with another game manager")
 	}
 
-	if storedRevisionOf(delegate) < 0 {
-		return nil, errors.New("the delegate's StoredRevision must not be negative")
+	if err := validStoredRevisions(delegate); err != nil {
+		return nil, err
 	}
 
 	matched, err := regexp.MatchString(`^[0-9a-zA-Z]+$`, delegate.Name())
@@ -1220,11 +1220,19 @@ func (g *GameManager) stateFromRecord(record StateStorageRecord, version int) (*
 	//Refuse an envelope this binary does not know how to read before any of
 	//its payload is unmarshalled into the current structs, which would
 	//silently drop or zero whatever changed shape.
-	if err := g.checkStoredRevision(StoredRecordState, "", version, refried.Revision); err != nil {
+	needsMigration, err := g.checkStoredRevision(StoredRecordState, "", version, refried.Revision)
+	if err != nil {
 		return nil, err
 	}
 	if err := g.adoptTimerMoveRevisions(refried.Timers, version, refried.Revision); err != nil {
 		return nil, err
+	}
+	//An envelope older than this binary is upgraded here, as JSON, so that
+	//everything below only ever decodes the current shape.
+	if needsMigration {
+		if err := g.migrateStoredState(&refried, version); err != nil {
+			return nil, err
+		}
 	}
 
 	result, err := g.emptyState(len(refried.Players))
@@ -1269,7 +1277,10 @@ func (g *GameManager) stateFromRecord(record StateStorageRecord, version int) (*
 			}
 		}
 	}
-	if err := restoreTimerStorageRecords(result, refried.Timers); err != nil {
+	if err := restoreTimerStorageRecords(result, refried.Timers, needsMigration); err != nil {
+		if needsMigration {
+			return nil, errors.New("Restoring timers failed after migrating the stored state (a migration must not rename or remove a property that holds an active timer): " + err.Error())
+		}
 		return nil, errors.New("Restoring timers failed: " + err.Error())
 	}
 	if err := result.validateComponentConservation(); err != nil {

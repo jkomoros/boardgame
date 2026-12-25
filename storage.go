@@ -62,10 +62,11 @@ func (m *MoveStorageRecord) inflateForState(game *Game, state ImmutableState) (M
 		return nil, errors.New("Game was nil")
 	}
 
-	//Refuse a record this binary does not know how to read before looking its
-	//move type up by name or unmarshalling its payload into the current
-	//struct.
-	if err := game.manager.checkStoredRevision(StoredRecordMove, game.ID(), m.Version, m.Revision); err != nil {
+	//Upgrade a record older than this binary, and refuse one it does not know
+	//how to read, before looking its move type up by name or unmarshalling
+	//its payload into the current struct. m itself is left as it was stored.
+	m, err := game.manager.migratedMoveRecord(StoredRecordMove, game.ID(), m)
+	if err != nil {
 		return nil, err
 	}
 
