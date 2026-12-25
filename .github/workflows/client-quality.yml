@@ -67,8 +67,22 @@ jobs:
       # only when a human remembered to. The whole suite is 18 seconds; the
       # narrow list was not buying anything, and it was silently excluding the
       # boot-error and legality tests this branch added.
+      - name: Vet everything
+        run: go vet ./...
+      # TestTutorialStubBuilds runs `go generate` inside a generated package,
+      # which needs boardgame-util on PATH, and skips without it. It skipped on
+      # every CI run until this step existed.
+      - name: Install boardgame-util for the stub build tripwire
+        run: |
+          go install ./boardgame-util
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: Test everything
         run: go test ./...
+      # A skip is green, so say out loud that the tripwire ran.
+      - name: Require the tutorial stub tripwire to have run
+        run: |
+          go test -count=1 -v -run '^TestTutorialStubBuilds$' ./boardgame-util/lib/stub | tee tripwire.log
+          grep -q -- '--- PASS: TestTutorialStubBuilds' tripwire.log
 
   strict-client:
     runs-on: ubuntu-latest
