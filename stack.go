@@ -37,9 +37,12 @@ type ImmutableStack interface {
 	//this will be the number of empty slots.
 	SlotsRemaining() int
 
-	//MaxSize returns the Maxium Size, if set, for default stacks. For sized
-	//stacks it will return the number of total current slots (filled and
-	//unfilled), which is equivalent to Len().
+	//MaxSize returns the Maxium Size, if set, for default stacks, or 0 if
+	//there is no limit. For sized stacks it will return the number of total
+	//current slots (filled and unfilled), which is equivalent to Len(). For a
+	//concatenated merged stack it is the sum of its parts' MaxSize, or 0 (no
+	//limit) if any part has no limit; for an overlapped one, the size its
+	//parts share.
 	MaxSize() int
 
 	//ImmutableComponentAt retrieves the component at the given index in the
@@ -2398,6 +2401,13 @@ func (m *mergedStack) MaxSize() int {
 	}
 	count := 0
 	for _, stack := range m.stacks {
+		//A MaxSize of 0 means "no limit" for a growable part, so it cannot be
+		//summed: a concatenation with any unbounded part is itself unbounded.
+		//SlotsRemaining, not MaxSize() == 0, is the test, because a sized
+		//part with no slots also has a MaxSize of 0 and is not unbounded.
+		if stack.SlotsRemaining() == math.MaxInt64 {
+			return 0
+		}
 		count += stack.MaxSize()
 	}
 	return count

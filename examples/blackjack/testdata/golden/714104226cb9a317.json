@@ -556,7 +556,6 @@
 							"IDs": [],
 							"IDsLastSeen": {},
 							"Indexes": [],
-							"MaxSize": 1,
 							"ShuffleCount": 0
 						},
 						"HiddenHand": {
@@ -587,7 +586,6 @@
 							"IDs": [],
 							"IDsLastSeen": {},
 							"Indexes": [],
-							"MaxSize": 1,
 							"ShuffleCount": 0
 						},
 						"HiddenHand": {
