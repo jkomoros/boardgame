@@ -132,3 +132,45 @@ jobs:
           path: |
             server/static/test-results
             server/static/playwright-report
+
+  # `go test ./...` above has no database, so every storage/mysql test that
+  # needs one skips there. This job gives them a real MySQL and fails if any
+  # of them skips.
+  mysql-storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: go.sum
+      # storage/mysql/connect finds migrations at
+      # $GOPATH/src/github.com/jkomoros/boardgame/storage/mysql/migrations.
+      - name: Expose the checkout at the GOPATH path the migrations are read from
+        run: |
+          gopath="$(go env GOPATH)"
+          mkdir -p "$gopath/src/github.com/jkomoros"
+          ln -s "$GITHUB_WORKSPACE" "$gopath/src/github.com/jkomoros/boardgame"
+          echo "GOPATH=$gopath" >> "$GITHUB_ENV"
+      - name: Test MySQL storage against a real database
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -v -count=1 -p 1 ./storage/mysql/... 2>&1 | tee mysql-storage-test.log
+          if grep -- '--- SKIP' mysql-storage-test.log; then
+            echo "::error::MySQL storage tests skipped; they must run in this job"
+            exit 1
+          fi
