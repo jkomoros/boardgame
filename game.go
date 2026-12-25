@@ -705,6 +705,19 @@ func (g *Game) setUp(numPlayers int, variantValues map[string]string, agentNames
 		agentNames = make([]string, numPlayers)
 	}
 
+	//Everything that can fail because of what the caller passed in is checked
+	//before the first save below: storage has no way to delete a game, so a
+	//set-up that failed after saving would leave an orphan that ListGames
+	//shows forever.
+	for i, name := range agentNames {
+		if name == "" {
+			continue
+		}
+		if g.manager.AgentByName(name) == nil {
+			return baseErr.WithError("Couldn't find the agent for the " + strconv.Itoa(i) + " player: " + name)
+		}
+	}
+
 	g.agents = agentNames
 
 	g.numPlayers = numPlayers
@@ -779,6 +792,8 @@ func (g *Game) setUp(numPlayers int, variantValues map[string]string, agentNames
 		if name == "" {
 			continue
 		}
+		//The names were checked before the game was saved, so the agent
+		//exists.
 		agent := g.Manager().AgentByName(name)
 
 		if agent == nil {

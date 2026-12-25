@@ -370,9 +370,11 @@ func WithoutLegalPrecondition(name PreconditionName) CustomConfigurationOption {
 // WithRequireAdmin returns a function configuration option for moves like
 // [CloseAllSeats]. When set,
 // Legal will verify that the proposer is the game administrator (the player
-// whose [behaviors.GameAdministrator].IsAdmin is true). If the playerState
-// does not embed [behaviors.GameAdministrator], the check is skipped.
-// [AdminPlayerIndex] always passes admin checks.
+// whose [behaviors.GameAdministrator].IsAdmin is true). The playerState must
+// embed [behaviors.GameAdministrator]: without it NewGameManager fails with an
+// error naming the move, because there would be no administrator to require
+// and the move would otherwise be open to every player.
+// [boardgame.AdminPlayerIndex] always passes admin checks.
 func WithRequireAdmin() CustomConfigurationOption {
 	return func(config boardgame.PropertyCollection) {
 		config[configPropRequireAdmin] = true

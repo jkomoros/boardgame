@@ -356,11 +356,16 @@ pipeline is five pure modules and one component, each testable without a DOM:
 
 `src/solid/` is the shared half of the above: how a closed convex surface
 becomes DOM. Nothing in it knows what the solid *is*, and nothing in it may
-learn — it imports no module named for a die, and the vector vocabulary it
-borrows from `motion/die-geometry.ts` is nothing but arithmetic.
+learn — its production modules import no module named for a die, which
+`no-die-imports.test.ts` enforces. The vector vocabulary (`Vec3`, `Quat` and
+their arithmetic) lives here in `vec3.ts`; `motion/die-geometry.ts` re-exports
+it for dice and motion code, so the dependency runs die → solid and never back.
+(The tests in this directory do use `dieGeometry` as a convenient fixture
+solid, and are exempt.)
 
 | module | what it owns |
 |---|---|
+| `vec3.ts` | the vector vocabulary: `Vec3`, `Quat`, and the arithmetic on them. Plain frozen tuples, no dependencies. |
 | `screen-frame.ts` | the ONE map from the physics frame (+Y up, right-handed) into CSS's (+Y down, left-handed). It is the reflection `S = diag(1, −1, 1)` and must be: a proper rotation renders the solid's mirror image, which is how this shipped once. `screen-frame.test.ts` pins `det(S) = −1`. |
 | `prism.ts` | a flat-capped right prism — N side walls about an axis, two flat caps — parameterized by side count and height-over-diameter. It is built about **+Z**, i.e. facing the camera, where a die is built about +Y. |
 | `reading-pose.ts` | the turns that lean a solid so a nominated facet faces the viewer, a second facet stays visible, and the nominated facet's content rolls upright. |
