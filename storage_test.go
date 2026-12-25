@@ -103,10 +103,14 @@ func (t *testStorageManager) stateLocked(gameID string, version int) (StateStora
 }
 
 func (t *testStorageManager) Moves(gameID string, fromVersion, toVersion int) ([]*MoveStorageRecord, error) {
-	result := make([]*MoveStorageRecord, toVersion-fromVersion+1)
+	//fromVersion is exclusive, unless it is toVersion.
+	if fromVersion == toVersion {
+		fromVersion--
+	}
+	result := make([]*MoveStorageRecord, toVersion-fromVersion)
 
 	index := 0
-	for i := fromVersion; i <= toVersion; i++ {
+	for i := fromVersion + 1; i <= toVersion; i++ {
 		move, err := t.Move(gameID, i)
 		if err != nil {
 			return nil, err

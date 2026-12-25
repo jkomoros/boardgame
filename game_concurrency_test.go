@@ -157,6 +157,17 @@ func TestGameReadSurfaceIsSafeOffTheMainLoop(t *testing.T) {
 					fail("JSONForPlayer: " + err.Error())
 					return
 				}
+				records := game.MoveRecords(0)
+				if len(records) < before {
+					fail("MoveRecords(0) was missing moves of a head already read")
+					return
+				}
+				for i, record := range records {
+					if record == nil || record.Version != i+1 {
+						fail("MoveRecords(0) was not the moves of versions 1..n in order")
+						return
+					}
+				}
 				if game.Moves() == nil {
 					fail("Moves() was nil")
 					return
@@ -190,5 +201,28 @@ func TestGameReadSurfaceIsSafeOffTheMainLoop(t *testing.T) {
 
 	if game.Version() < applied {
 		t.Fatalf("version %d after %d moves", game.Version(), applied)
+	}
+}
+
+// The move that finishes a game is a move like any other: a resident game
+// whose move cache is warm must report it.
+func TestMoveRecordsIncludesTheFinishingMove(t *testing.T) {
+	game := testDefaultGame(t, false)
+
+	for i := 0; !game.Finished(); i++ {
+		if i > 50 {
+			t.Fatal("the test game never finished")
+		}
+		move := game.MoveByName("Test")
+		if move == nil {
+			t.Fatal("no Test move")
+		}
+		if err := <-game.ProposeMove(move, AdminPlayerIndex); err != nil {
+			t.Fatalf("move %d was rejected: %v", i, err)
+		}
+		//Keep the cache warm, as a client polling the game would.
+		if got := len(game.MoveRecords(0)); got != game.Version() {
+			t.Fatalf("MoveRecords(0) has %d records at version %d", got, game.Version())
+		}
 	}
 }

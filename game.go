@@ -94,8 +94,14 @@ type Game struct {
 	// whichever goroutine calls CurrentState, on or off mainLoop, so it must be
 	// keyed by version: a reader that inflated the state of an older head and
 	// stores it late leaves an entry that is simply never used.
-	cachedCurrentState    atomic.Pointer[versionedState]
-	cachedHistoricalMoves []*MoveStorageRecord
+	cachedCurrentState atomic.Pointer[versionedState]
+
+	// Memoized history: the move records of versions 1..len, in order. The
+	// slice a stored pointer refers to is never modified below its length, so
+	// a shorter or longer list is equally valid; a longer one replaces a
+	// shorter one, never the reverse. Read and filled by MoveRecords from any
+	// goroutine, extended by the game's writer after each commit.
+	cachedHistoricalMoves atomic.Pointer[[]*MoveStorageRecord]
 
 	//Modifiable controls whether moves can be made on this game.
 	modifiable bool
@@ -507,6 +513,39 @@ func (g *Game) State(version int) ImmutableState {
 
 }
 
+// offerHistoricalMoves caches moves, which must be the records of versions
+// 1..len(moves), unless the cache already holds at least as many. Lists only
+// ever lose to longer ones, so a caller that fetched an older, shorter history
+// and stores it late cannot shorten the cache.
+func (g *Game) offerHistoricalMoves(moves []*MoveStorageRecord) {
+	for {
+		cached := g.cachedHistoricalMoves.Load()
+		if cached != nil && len(*cached) >= len(moves) {
+			return
+		}
+		if g.cachedHistoricalMoves.CompareAndSwap(cached, &moves) {
+			return
+		}
+	}
+}
+
+// appendHistoricalMove extends the move cache with the record of a version
+// that was just committed, if the cache is exactly one short of it. Only the
+// game's writer may call it: it appends in place, into capacity no reader's
+// slice reaches.
+func (g *Game) appendHistoricalMove(record *MoveStorageRecord) {
+	var moves []*MoveStorageRecord
+	if cached := g.cachedHistoricalMoves.Load(); cached != nil {
+		moves = *cached
+	}
+	if len(moves) != record.Version-1 {
+		//Empty at a later version: nobody has asked yet, and whoever does
+		//will fetch. Otherwise a reader already cached this move from storage.
+		return
+	}
+	g.offerHistoricalMoves(append(moves, record))
+}
+
 // Move returns the Move that was applied to get the Game to the given version;
 // an inflated version of the MoveStorageRecord. Not to be confused with
 // Moves(), which returns examples of moves that haven't yet been applied, but
@@ -541,39 +580,46 @@ func (g *Game) Move(version int) (Move, error) {
 // wrapper around game.Manager().Storage().Moves(), cached for performance.
 func (g *Game) MoveRecords(upToVersion int) []*MoveStorageRecord {
 
-	if upToVersion < 1 {
-		upToVersion = g.Version()
+	version := g.Version()
+
+	//A version past the last move (the state under construction is one more
+	//than the game's) has no more records than the game does.
+	if upToVersion < 1 || upToVersion > version {
+		upToVersion = version
 	}
 
 	if upToVersion == 0 {
 		return nil
 	}
 
-	//g.cachedHistoricalMoves is of ALL moves. If it doesn't exist, fetch it.
-	if g.cachedHistoricalMoves == nil {
+	var moves []*MoveStorageRecord
+	if cached := g.cachedHistoricalMoves.Load(); cached != nil {
+		moves = *cached
+	}
 
-		//Our cache is of ALL moves.
-		moves, err := g.manager.Storage().Moves(g.ID(), 0, g.Version())
+	//The cache is the moves of versions 1..len, so it answers any request up
+	//to its own length. If it is missing or short, fetch ALL the moves.
+	if len(moves) < upToVersion {
+		fetched, err := g.manager.Storage().Moves(g.ID(), 0, version)
 
 		if err != nil {
 			g.Manager().Logger().Errorln("Fetching moves failed: " + err.Error())
 			return nil
 		}
 
-		g.cachedHistoricalMoves = moves
+		moves = fetched
+		g.offerHistoricalMoves(moves)
+
+		if upToVersion > len(moves) {
+			upToVersion = len(moves)
+		}
 	}
 
-	//A version past the last move (the state under construction is one more
-	//than the game's) has no more records than the game does. Clamp rather
-	//than slice into the cache's spare capacity, or past it.
-	if upToVersion > len(g.cachedHistoricalMoves) {
-		upToVersion = len(g.cachedHistoricalMoves)
-	}
-
-	//g.cacheHistoricalMoves is 1-indexed, since there are no moves for
-	//version 1. Because go slice indexing is up to but not including upper
-	//bound, we can leave it as is to get the desired behavior.
-	return g.cachedHistoricalMoves[:upToVersion]
+	//The cache is 0-indexed and versions start at 1 (there is no move for
+	//version 0), so the first upToVersion entries are the ones wanted. Cap the
+	//result too: the caller must not be able to append into the cache's spare
+	//capacity, which the main loop appends into.
+	return moves[:upToVersion:upToVersion]
 
 }
 
@@ -1007,7 +1053,7 @@ func (g *Game) Refresh() {
 	freshGame := g.manager.Game(g.ID())
 
 	g.cachedCurrentState.Store(nil)
-	g.cachedHistoricalMoves = nil
+	g.cachedHistoricalMoves.Store(nil)
 	g.proposalFrontierVersion.Store(-1)
 	g.head.Store(freshGame.head.Load())
 	g.proposalFrontierVersion.Store(int64(freshGame.ProposalFrontierVersion()))
@@ -1298,6 +1344,7 @@ func (g *Game) applyMove(move Move, proposer PlayerIndex, isFixUp bool, recurseC
 	//the currentState cache, whose entry is for the previous version.
 	g.head.Store(newHead)
 	newState.committed()
+	g.appendHistoricalMove(moveStorageRecord)
 
 	if newHead.finished {
 
@@ -1307,12 +1354,6 @@ func (g *Game) applyMove(move Move, proposer PlayerIndex, isFixUp bool, recurseC
 		}
 
 		return nil
-	}
-
-	//if the cache is not nil OR it's the first move, we can just append the
-	//move storage record to the cache.
-	if g.cachedHistoricalMoves != nil || versionToSet == 1 {
-		g.cachedHistoricalMoves = append(g.cachedHistoricalMoves, moveStorageRecord)
 	}
 
 	move = g.manager.Delegate().ProposeFixUpMove(newState)
