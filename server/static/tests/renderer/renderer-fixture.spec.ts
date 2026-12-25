@@ -436,6 +436,180 @@ test('game state manager isolates socket routes and owns the socket lifecycle', 
   }
 });
 
+test('multi-bundle catch-up schedules each bundle under its own version and resumes behind head', async ({ page }) => {
+  const diagnostics = await prepareRendererFixturePage(page);
+  try {
+    const result = await page.evaluate(async () => {
+      const NativeWebSocket = window.WebSocket;
+      const nativeFetch = globalThis.fetch;
+      const GAME_ID = 'CATCHUP';
+      const HEAD = 7;
+      class FakeWebSocket {
+        static readonly instances: FakeWebSocket[] = [];
+        readyState = 0;
+        onclose: ((event: CloseEvent) => void) | null = null;
+        onerror: ((event: Event) => void) | null = null;
+        onmessage: ((event: MessageEvent) => void) | null = null;
+        onopen: ((event: Event) => void) | null = null;
+        constructor(_url: string | URL) { FakeWebSocket.instances.push(this); }
+        close() { this.readyState = 3; }
+        send(_data: string | ArrayBufferLike | Blob | ArrayBufferView) {}
+      }
+
+      // The server serializes every historical bundle with the HEAD version in
+      // Game.Version (Game.JSONForPlayer); only Move.Version names the state
+      // the bundle actually installs.
+      const bundle = (version: number) => ({
+        Game: {
+          Name: 'catchup', ID: GAME_ID, NumPlayers: 2, Agents: ['', ''], Variant: {},
+          CurrentState: { Version: version, Game: {}, Players: [{}, {}] },
+          ActiveTimers: {}, Version: HEAD, CurrentPlayerIndex: 0, Finished: false, Winners: null,
+        },
+        Move: { AnimationKey: 'Step', Version: version },
+        ViewingAsPlayer: 0,
+        Forms: null,
+      });
+      const versionFetches: string[] = [];
+      globalThis.fetch = ((input: RequestInfo | URL) => {
+        const url = new URL(String(input instanceof Request ? input.url : input), window.location.href);
+        const match = /\/version\/(\d+)$/.exec(url.pathname);
+        if (!match) return new Promise<Response>(() => undefined);
+        const through = Number(match[1]);
+        const from = Number(url.searchParams.get('from'));
+        versionFetches.push(`${from}->${through}`);
+        const Bundles = [];
+        for (let version = from + 1; version <= through; version++) Bundles.push(bundle(version));
+        return Promise.resolve(new Response(JSON.stringify({ Status: 'Success', Bundles }), {
+          status: 200, headers: { 'Content-Type': 'application/json' },
+        }));
+      }) as typeof fetch;
+      window.WebSocket = FakeWebSocket as unknown as typeof WebSocket;
+      window.sessionStorage.setItem(`boardgame-surface:${GAME_ID}`, 'table');
+      try {
+        (globalThis as unknown as {
+          CONFIG: { offline_dev_mode: boolean; firebase: Record<string, string> };
+        }).CONFIG = {
+          offline_dev_mode: true,
+          firebase: {
+            apiKey: 'fixture',
+            authDomain: 'fixture.invalid',
+            projectId: 'fixture',
+            appId: '1:fixture:web:fixture',
+          },
+        };
+        await import('/src/components/boardgame-game-state-manager.ts');
+        const { store } = await import('/src/store.ts');
+        const { setCurrentVersion, setLastFetchedVersion, setTargetVersion, updateGameRoute } =
+          await import('/src/actions/game.ts');
+        // boardgame-game-view normally owns the lazily-registered game slice
+        // and the route that stale-read guards compare responses against.
+        const { default: game } = await import('/src/reducers/game.ts');
+        store.addReducers({ game });
+        const routeAction = updateGameRoute(`catchup/${GAME_ID}`);
+        if (!routeAction) throw new Error('Fixture game route did not parse');
+        store.dispatch(routeAction);
+        const { companionTimeline } = await import('/src/components/companion-sync.ts');
+
+        const scheduled: number[] = [];
+        const forgotten: number[] = [];
+        const schedule = companionTimeline.schedule.bind(companionTimeline);
+        const forgetVersion = companionTimeline.forgetVersion.bind(companionTimeline);
+        companionTimeline.schedule = (gameID, version, now) => {
+          if (gameID === GAME_ID && scheduled.at(-1) !== version) scheduled.push(version);
+          return schedule(gameID, version, now);
+        };
+        companionTimeline.forgetVersion = (gameID, version) => {
+          if (gameID === GAME_ID) forgotten.push(version);
+          forgetVersion(gameID, version);
+        };
+
+        type TestManager = HTMLElement & {
+          active: boolean;
+          gameRoute: { name: string; id: string } | null;
+          _infoInstalled: boolean;
+          lastFetchedVersion: number;
+          gameVersion: number;
+          updateComplete: Promise<unknown>;
+          readyForNextState(cycleId?: number): void;
+        };
+        const manager = document.createElement('boardgame-game-state-manager') as TestManager;
+        const installed: number[] = [];
+        manager.addEventListener('install-state-bundle', event => {
+          const detail = (event as CustomEvent<{
+            move: { Version: number } | null; motionCycleId: number;
+          }>).detail;
+          installed.push(detail.move?.Version ?? -1);
+          window.setTimeout(() => manager.readyForNextState(detail.motionCycleId), 0);
+        });
+        const until = async (done: () => boolean, timeoutMs = 3000): Promise<boolean> => {
+          const deadline = Date.now() + timeoutMs;
+          while (!done()) {
+            if (Date.now() > deadline) return false;
+            await new Promise(resolve => window.setTimeout(resolve, 20));
+          }
+          return true;
+        };
+
+        manager.gameRoute = { name: 'catchup', id: GAME_ID };
+        manager.active = true;
+        document.body.append(manager);
+        await manager.updateComplete;
+        manager._infoInstalled = true;
+        await manager.updateComplete;
+        await manager.updateComplete;
+        const socket = FakeWebSocket.instances[0];
+        if (!socket) throw new Error('State manager did not connect its socket');
+
+        // The client has installed through version 3 and is told about 5; the
+        // game has already advanced to 7 by the time the server answers.
+        store.dispatch(setLastFetchedVersion(3));
+        store.dispatch(setCurrentVersion(3));
+        store.dispatch(setTargetVersion(3));
+        socket.onmessage?.(new MessageEvent('message', { data: '{"type":"version","data":5}' }));
+        const firstRangeInstalled = await until(() => installed.length >= 2);
+        const cursorAfterFirstRange = {
+          lastFetched: manager.lastFetchedVersion,
+          current: manager.gameVersion,
+        };
+
+        // The announcements for 6 and 7 must fetch exactly the missing range.
+        socket.onmessage?.(new MessageEvent('message', { data: '{"type":"version","data":7}' }));
+        const secondRangeInstalled = await until(() => installed.length >= 4);
+        const cursorAfterSecondRange = {
+          lastFetched: manager.lastFetchedVersion,
+          current: manager.gameVersion,
+        };
+        manager.remove();
+        companionTimeline.schedule = schedule;
+        companionTimeline.forgetVersion = forgetVersion;
+
+        return {
+          firstRangeInstalled, secondRangeInstalled, versionFetches,
+          installed, scheduled, forgotten, cursorAfterFirstRange, cursorAfterSecondRange,
+        };
+      } finally {
+        window.sessionStorage.removeItem(`boardgame-surface:${GAME_ID}`);
+        window.WebSocket = NativeWebSocket;
+        globalThis.fetch = nativeFetch;
+      }
+    });
+
+    expect(result).toEqual({
+      firstRangeInstalled: true,
+      secondRangeInstalled: true,
+      versionFetches: ['3->5', '5->7'],
+      installed: [4, 5, 6, 7],
+      scheduled: [4, 5, 6, 7],
+      forgotten: [4, 5, 6, 7],
+      cursorAfterFirstRange: { lastFetched: 5, current: 5 },
+      cursorAfterSecondRange: { lastFetched: 7, current: 7 },
+    });
+    diagnostics.assertEmpty();
+  } finally {
+    diagnostics.stop();
+  }
+});
+
 test('component stacks bind typed actions by slot and reject ambiguous wiring', async ({ page }) => {
   const diagnostics = await prepareRendererFixturePage(page);
   try {

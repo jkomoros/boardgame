@@ -44,8 +44,9 @@ import type {
   RootState,
 } from '../types/store';
 import type { GameFromServer, RawGameState, StateBundle, TimerInfo } from '../types/game-state';
-import type { MoveForm, ProjectedMoveChoicesWire, ServerStateBundle } from '../types/api';
+import type { MoveForm, ProjectedMoveChoicesWire } from '../types/api';
 import { clientMoveFromWire } from '../types/client-move.js';
+import { bundleStateVersion } from '../utils/bundle-version.js';
 import { decodeSocketFrame } from '../types/socket-frame.js';
 import type { HostedGameRenderer } from './boardgame-render-game.js';
 import { BoardgameBaseGameRenderer } from './boardgame-base-game-renderer.js';
@@ -969,8 +970,8 @@ class BoardgameGameStateManager extends connect(store)(LitElement) {
             if (this._pendingBundles.length > 1) {
               // Skip this bundle by dequeuing it
               store.dispatch(dequeueStateBundle());
-              if (this.gameRoute && Number.isInteger(nextBundle.game?.Version)) {
-                companionTimeline.forgetVersion(this.gameRoute.id, nextBundle.game.Version);
+              if (this.gameRoute) {
+                companionTimeline.forgetVersion(this.gameRoute.id, bundleStateVersion(nextBundle));
               }
               this._scheduleNextStateBundle();
               return;
@@ -984,14 +985,16 @@ class BoardgameGameStateManager extends connect(store)(LitElement) {
     }
 
     // Companion sync (#798): resolve timing for THIS bundle's version. HTTP
-    // catch-up responses may contain several bundles; consulting a mutable
-    // "latest" timestamp here would assign all of them the final version's
-    // slot. Solo games remain immediate.
+    // catch-up responses may contain several bundles, and every one of them
+    // carries the game's head in Game.Version, so the slot is keyed on the
+    // version the bundle's move produced (bundleStateVersion). Keying on
+    // Game.Version, or on a mutable "latest" timestamp, would assign all of
+    // them the final version's slot. Solo games remain immediate.
     const surface = this.gameRoute ? surfaceForGame(this.gameRoute.id) : null;
     if (surface === 'table' || surface === 'hand') {
       const nextBundle = this._pendingBundles[0];
-      const version = nextBundle?.game?.Version;
-      if (this.gameRoute && Number.isInteger(version)) {
+      const version = nextBundle ? bundleStateVersion(nextBundle) : undefined;
+      if (this.gameRoute && version !== undefined && Number.isInteger(version)) {
         const schedule = companionTimeline.schedule(this.gameRoute.id, version);
         if (schedule.kind === 'awaiting-timing') {
           this._waitingForTimingVersion = version;
@@ -1090,8 +1093,8 @@ class BoardgameGameStateManager extends connect(store)(LitElement) {
           legacyAnimationOverlapConfigured: legacyOverlapConfigured,
         },
       }));
-      if (this.gameRoute && Number.isInteger(bundle.game?.Version)) {
-        companionTimeline.forgetVersion(this.gameRoute.id, bundle.game.Version);
+      if (this.gameRoute) {
+        companionTimeline.forgetVersion(this.gameRoute.id, bundleStateVersion(bundle));
       }
       // Preserve the historical hook exactly: it is a solo-only state-clock
       // delay based on animationLength and the already-buffered successor. The
@@ -1174,7 +1177,7 @@ class BoardgameGameStateManager extends connect(store)(LitElement) {
   }
 
   private _handleVersionData(data: FetchedGameVersion) {
-    let lastServerBundle: ServerStateBundle | null = null;
+    let lastBundle: StateBundle | null = null;
 
     for (let i = 0; i < data.Bundles.length; i++) {
       const serverBundle = data.Bundles[i];
@@ -1183,12 +1186,18 @@ class BoardgameGameStateManager extends connect(store)(LitElement) {
         serverBundle.Move, serverBundle.ProjectedMoveChoices ?? null,
       );
       this._enqueueStateBundle(bundle);
-      lastServerBundle = serverBundle;
+      lastBundle = bundle;
     }
 
-    if (lastServerBundle) {
-      store.dispatch(setLastFetchedVersion(lastServerBundle.Game.Version));
-      store.dispatch(setCurrentVersion(lastServerBundle.Game.Version));
+    if (lastBundle) {
+      // Advance the cursor only as far as the bundles actually reach. The last
+      // bundle's Game.Version is the game's head, which is past the requested
+      // range whenever the game moved on while this fetch was in flight;
+      // recording head here would skip those versions forever, because the
+      // next announcement would find them "already fetched".
+      const fetchedThrough = bundleStateVersion(lastBundle);
+      store.dispatch(setLastFetchedVersion(fetchedThrough));
+      store.dispatch(setCurrentVersion(fetchedThrough));
     }
   }
 
