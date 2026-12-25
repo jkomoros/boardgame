@@ -336,6 +336,14 @@ type Stack interface {
 	//evaluating constraints a second time. See StackConstraint for the contract
 	//required of constraint functions.
 	//
+	//The simulation is only used when it is needed: when two or more components
+	//move into a stack that has constraints. A transfer of exactly one
+	//component (or into a stack with no constraints) is validated against the
+	//live state instead, so on that path the state a constraint is handed IS
+	//the live state. The no-change-on-error guarantee therefore relies there on
+	//constraints honoring their contract: one that breaks it by modifying its
+	//supplied state is modifying live state, and that is not rolled back.
+	//
 	//This will fail if other has fewer SlotsRemaining than this stack has
 	//components. All transferred components belong to the enclosing engine Move
 	//and animate together; this method does not create a Move or persistence
@@ -347,7 +355,10 @@ type Stack interface {
 	//first-to-last order, into successive next slots in other. It validates
 	//the complete ordered transfer before mutation. If it returns an error,
 	//it has not changed framework-owned state; on success it commits without
-	//evaluating constraints a second time.
+	//evaluating constraints a second time. As with MoveAllTo, a count of one
+	//is validated against the live state rather than a copy, so a constraint
+	//that breaks its contract by modifying its supplied state is modifying
+	//live state.
 	//
 	//All transferred components belong to the enclosing engine Move and animate
 	//together; this method does not create a Move or persistence boundary itself.

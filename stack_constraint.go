@@ -30,6 +30,13 @@ package boardgame
 // objects after returning. The engine may evaluate a constraint on a copied
 // state, and may evaluate it independently during Legal and Apply.
 //
+// Do not rely on the copy to contain a contract violation. MoveAllTo and
+// MoveCountTo simulate on a copied state only when two or more components move
+// into a constrained stack; a single-component transfer, like a plain MoveTo,
+// evaluates constraints with the live state. A constraint
+// that modifies its supplied state on that path is modifying live state, and
+// the engine does not roll that back even when the constraint then rejects.
+//
 // Constraints must not panic.
 //
 // Constraints are NOT checked during initial game setup
