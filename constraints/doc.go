@@ -14,6 +14,14 @@ the same value for the named property.
 Same(propPath) rejects a move if not all components in the stack have the
 same value for the named property.
 
+Only(propPath, value) rejects a move unless every component being added has
+exactly that value for the named property. Where Same lets the first
+component into an empty stack establish the value, Only fixes it up front, so
+an emptied stack still refuses everything else. A component that lacks the
+property is rejected rather than skipped. If the property is an enum, value
+names one of its members, case-insensitively, and is checked when the game
+manager is created; see Only and OnlyConstructor for the details.
+
 MaxDistinctValues(propPath, max) rejects a move if the stack would contain
 more than max distinct values for the named property.
 
@@ -40,6 +48,10 @@ so commas inside parentheses are treated as constraint arguments:
 	`sizedstack:"cards,5,max(3)"`
 	`sizedstack:"cards,5,maxdistinct(color,2)"`
 	`sizedstack:"cards,5,max(3),unique(color)"`
+	`stack:"cubes,only(Type,iron)"`
+
+Arguments are split on commas and trimmed, and there is no quoting, so an
+argument written in a tag cannot contain a comma or a closing parenthesis.
 
 Struct-tag constraints work out of the box: the default base.GameDelegate
 returns DefaultConstructors() from ConfigureStackConstraintConstructors.
