@@ -54,19 +54,47 @@ type versionedState struct {
 // instantiation of a game of the given type. Create a new one with
 // GameManager.NewGame().
 //
-// Concurrency: the read accessors of a Game -- ID, Name, Manager, NumPlayers,
-// Agents, Variant, Created, Modifiable, Frozen, Version, Finished, Winners,
-// Modified, ProposalFrontierVersion, AtProposalFrontier, CurrentState, State,
-// Move, MoveRecords, Moves, MoveByName, JSONForPlayer and StorageRecord -- may
-// be called from any goroutine, including on a modifiable Game while its main
-// loop is applying moves. ProposeMove may be called from any goroutine too.
-// Each call is atomic on its own, and Version, Finished, Winners and Modified
-// always come from one durable head; but two separate calls may straddle a
-// move, so code that needs several values to agree should take one
-// CurrentState() and read from it, or use the single snapshot JSONForPlayer and
-// StorageRecord take. Refresh is not part of that surface: it rewrites the
-// head from storage and is only for non-modifiable copies owned by one
-// goroutine.
+// Concurrency. Everything below applies once the call that produced the
+// Game (NewGame, Game, ModifiableGame) has returned; a game is registered with
+// its manager before set-up finishes writing it.
+//
+// Safe from any goroutine, including on a modifiable Game while its main loop
+// applies moves:
+//
+//   - ID, Name, Manager, NumPlayers, Agents, Variant, Created, Modifiable and
+//     Frozen, which never change or are atomic.
+//   - Version, Finished, Winners and Modified. Each reads the one durable
+//     head, so a single call is never torn, but two calls may straddle a move.
+//   - ProposalFrontierVersion and AtProposalFrontier, which may transiently
+//     report "not at the frontier" and never the reverse.
+//   - State, Move and MoveRecords. State inflates a state private to the
+//     caller on every call.
+//   - StorageRecord. Its head fields come from one head; its frontier fields
+//     are read separately and fail closed (ProposalFrontierKnown false) if a
+//     move lands in between.
+//   - ProposeMove and ProposeMoveAtVersion.
+//
+// Not safe to share: the state CurrentState returns. The call is synchronized
+// and never serves a state older than the head it read, but on a given head
+// every caller gets the same cached state object, the main loop included, and
+// a state builds parts of itself on first use without synchronization: its
+// component index (ContainingStack), its computed properties, and Rand. Two
+// goroutines using one state can corrupt those; the component index is a map,
+// so that is a crash and not only a stale read. The same goes for everything
+// that hands back or works from that cached state: Moves, MoveByName, and
+// JSONForPlayer with a nil state. On a modifiable Game those belong to the main
+// loop, meaning the delegate, move and agent code it calls. Any other goroutine
+// that wants to look inside a state should inflate its own with
+// game.State(game.Version()), or take a fresh copy of the game with
+// manager.Game(id), and pass that state to MovesForState, MoveByNameForState or
+// JSONForPlayer.
+//
+// Refresh rewrites the head from storage and is for non-modifiable copies. It
+// is free of data races, but ProposeMove on such a copy refreshes it from a
+// background goroutine before the returned DelayedError resolves, and those
+// refreshes are not ordered against each other: with overlapping proposals on
+// one copy, Version can step backwards until the last one settles. Use one
+// copy per goroutine, and one proposal at a time on it.
 type Game struct {
 	manager *GameManager
 
@@ -89,11 +117,13 @@ type Game struct {
 
 	variant Variant
 
-	// Memoized answer to CurrentState: an immutable {version, state} pair that
-	// is only ever served while its version equals the head's. It is written by
-	// whichever goroutine calls CurrentState, on or off mainLoop, so it must be
-	// keyed by version: a reader that inflated the state of an older head and
-	// stores it late leaves an entry that is simply never used.
+	// Memoized answer to CurrentState: a {version, state} pair, itself never
+	// replaced in place, that is only ever served while its version equals the
+	// head's. It is written by whichever goroutine calls CurrentState, on or
+	// off mainLoop, so it must be keyed by version: a reader that inflated the
+	// state of an older head and stores it late leaves an entry that is simply
+	// never used. The state inside is shared by every caller at that version
+	// and is not safe for concurrent use; see the concurrency notes on Game.
 	cachedCurrentState atomic.Pointer[versionedState]
 
 	// Memoized history: the move records of versions 1..len, in order. The
@@ -143,8 +173,7 @@ type Game struct {
 	//AddConstraint/ClearConstraints. Set via ManagerInternals for testing.
 	allowMutableConstraints bool
 
-	created  time.Time
-	modified time.Time
+	created time.Time
 
 	//TODO: HistoricalState(index int) and HistoryLen() int
 
@@ -308,7 +337,8 @@ func (g *Game) NumPlayers() int {
 func (g *Game) JSONForPlayer(player PlayerIndex, state ImmutableState) (interface{}, error) {
 
 	// One head for every field below, so the blob cannot pair one version's
-	// number with another's winners.
+	// number with another's winners. A nil state means the cached current
+	// state, which is shared: see the concurrency notes on Game.
 	head := g.loadHead()
 
 	if state == nil {
@@ -355,7 +385,9 @@ func (g *Game) MarshalJSON() ([]byte, error) {
 }
 
 // StorageRecord returns a GameStorageRecord representing the aspects of this
-// game that should be serialized to storage.
+// game that should be serialized to storage. Version, Winners, Finished and
+// Modified come from one head; the proposal frontier is read separately, and
+// is reported unknown if it does not match that head.
 func (g *Game) StorageRecord() *GameStorageRecord {
 	return g.storageRecordForHead(g.loadHead())
 }
@@ -452,9 +484,11 @@ func (g *Game) markProposalFrontier() error {
 }
 
 // CurrentState returns the state object for the current state. Equivalent,
-// semantically, to game.State(game.Version()). Safe to call from any
-// goroutine: the state returned is the one for the head that was current at
-// some point during the call.
+// semantically, to game.State(game.Version()), except that the state is
+// cached: every caller at one version gets the same object, so on a modifiable
+// game only the main loop may use what this returns. The call itself is safe
+// from any goroutine and returns the state of a head that was current at some
+// point during it. See the concurrency notes on Game.
 func (g *Game) CurrentState() ImmutableState {
 	return g.stateAtHead(g.Version())
 }
