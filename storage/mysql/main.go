@@ -677,7 +677,17 @@ func (s *StorageManager) SaveProposalFrontier(gameID string, stateVersion, front
 	if err != nil {
 		return err
 	}
-	if count != 1 {
+	if count == 1 {
+		return nil
+	}
+	// MySQL reports rows changed, not rows matched, so writing the marker a
+	// game head already carries affects no rows. Only a head that is missing
+	// or at another version is stale.
+	var matched int
+	if err := s.db.QueryRow("select count(*) from "+tableGames+" where ID=? and Version=? and ProposalFrontierVersion=? and ProposalFrontierKnown=?", gameID, stateVersion, frontierVersion, known).Scan(&matched); err != nil {
+		return err
+	}
+	if matched != 1 {
 		return errors.New("proposal frontier used a stale or missing game version")
 	}
 	return nil
