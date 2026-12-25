@@ -316,6 +316,9 @@ func TestStorageManager(t *testing.T) {
 	test.Test(func() test.StorageManager {
 		return GetTestDatabase(t)
 	}, "mysql", testDSN, t)
+	test.SequentialGameVersionTest(func() test.StorageManager {
+		return GetTestDatabase(t)
+	}, testDSN, t)
 
 }
 

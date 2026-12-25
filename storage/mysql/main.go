@@ -617,7 +617,17 @@ func (s *StorageManager) SaveGameAndCurrentState(game *boardgame.GameStorageReco
 		}
 
 	} else {
-		//Need to update
+		//Need to update. Lock the durable head and require this save to be
+		//its next version: with no unique index on states, nothing else
+		//stops a duplicate or skipped version from being stored.
+		storedVersion, err := tx.SelectInt("select Version from "+tableGames+" where ID=? for update", game.ID)
+		if err != nil {
+			return errors.New("Couldn't inspect game version: " + err.Error())
+		}
+		if int64(version) != storedVersion+1 {
+			return errors.New("Couldn't update game: version " + strconv.Itoa(version) + " does not follow stored version " + strconv.FormatInt(storedVersion, 10))
+		}
+
 		updated, err := tx.Update(gameRecord)
 
 		if err != nil {
