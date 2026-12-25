@@ -522,7 +522,10 @@ func (s *legalLedgerStorage) Game(id string) (*boardgame.GameStorageRecord, erro
 	if !ok {
 		return nil, errors.New("no such game")
 	}
-	return record, nil
+	// SaveProposalFrontier updates the stored record under the lock; callers
+	// read what they are given without it. Hand out a copy.
+	result := *record
+	return &result, nil
 }
 
 func (s *legalLedgerStorage) AgentState(gameID string, player boardgame.PlayerIndex) ([]byte, error) {
@@ -547,7 +550,8 @@ func (s *legalLedgerStorage) SaveGameAndCurrentState(game *boardgame.GameStorage
 	if move != nil {
 		s.moves[game.ID][game.Version] = move
 	}
-	s.games[game.ID] = game
+	stored := *game
+	s.games[game.ID] = &stored
 	return nil
 }
 
