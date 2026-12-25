@@ -32,7 +32,7 @@ import {
   scale as scaleVec,
   vec3,
   type Quat,
-} from '../motion/die-geometry.ts';
+} from './vec3.ts';
 import {
   CAMERA_AXIS,
   cssNumber,

@@ -75,7 +75,8 @@
  * zero on all nine colours.
  */
 
-import { dieGeometry, dot, normalize, scale as scaleVec, vec3, type Vec3 } from '../motion/die-geometry.ts';
+import { dieGeometry } from '../motion/die-geometry.ts';
+import { dot, normalize, scale as scaleVec, vec3, type Vec3 } from '../solid/vec3.ts';
 import { type SolidSurface } from '../solid/facet-placement.ts';
 import { flatFacetStyle, type FlatPoint } from '../solid/flat-facets.ts';
 import { prismSurface } from '../solid/prism.ts';

@@ -48,7 +48,7 @@
  * plus its side in `em`. WHAT GOES IN IT is not this module's business.
  */
 
-import { dot, normalize, scale as scaleVec, subtract } from '../motion/die-geometry.ts';
+import { dot, normalize, scale as scaleVec, subtract } from './vec3.ts';
 import { cssNumber, facetBasis, toScreen, type Vec3 } from './screen-frame.ts';
 
 /**
