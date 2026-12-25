@@ -1,0 +1,194 @@
+package boardgame
+
+import (
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+// A reader that inflates the current state, is overtaken by a move, and only
+// then gets to store what it inflated must not leave the superseded state
+// behind as "current". This holds the reader inside storage, between loading
+// version N and caching it, while the main loop commits past N.
+func TestCurrentStateDoesNotServeStateCachedForAnOlderHead(t *testing.T) {
+	game := testDefaultGame(t, false)
+	storage := game.manager.Storage().(*testStorageManager)
+
+	startVersion := game.Version()
+
+	//Set-up left the cache warm; the reader has to miss it.
+	game.cachedCurrentState.Store(nil)
+
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var firstReaderHeld atomic.Bool
+
+	storage.mu.Lock()
+	storage.afterStateRead = func(gameID string, version int) {
+		if gameID != game.ID() || version != startVersion {
+			return
+		}
+		//Only the first read is held: the loop reads this version too.
+		if firstReaderHeld.CompareAndSwap(false, true) {
+			close(entered)
+			<-release
+		}
+	}
+	storage.mu.Unlock()
+
+	readerResult := make(chan ImmutableState, 1)
+	go func() {
+		readerResult <- game.CurrentState()
+	}()
+
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the reader never reached storage")
+	}
+
+	move := game.MoveByName("Test")
+	if move == nil {
+		t.Fatal("no Test move")
+	}
+	if err := <-game.ProposeMove(move, AdminPlayerIndex); err != nil {
+		t.Fatalf("move was rejected: %v", err)
+	}
+
+	committedVersion := game.Version()
+	if committedVersion <= startVersion {
+		t.Fatalf("version did not advance: %d -> %d", startVersion, committedVersion)
+	}
+
+	//The loop warmed the cache for the new head on its way out. Empty it so
+	//the reader's late store lands, which is the worst case: the entry it
+	//leaves is the only one there.
+	game.cachedCurrentState.Store(nil)
+	close(release)
+
+	stale := <-readerResult
+	if stale == nil || stale.Version() != startVersion {
+		t.Fatalf("held reader returned %v, want the state of version %d", stale, startVersion)
+	}
+
+	current := game.CurrentState()
+	if current == nil {
+		t.Fatal("no current state")
+	}
+	if current.Version() != committedVersion {
+		t.Fatalf("CurrentState() is version %d after the head moved to %d: a reader republished a superseded state", current.Version(), committedVersion)
+	}
+
+	//And the other order: the cache already holds the new head when the late
+	//reader stores. Its entry must not replace the newer one.
+	if cached := game.cachedCurrentState.Load(); cached == nil || cached.version != committedVersion {
+		t.Fatalf("cache entry is %+v, want one for version %d", cached, committedVersion)
+	}
+}
+
+// Every read accessor of a resident, modifiable game is called from several
+// goroutines while its main loop applies moves. Run under -race this is the
+// test of the concurrency contract documented on Game.
+func TestGameReadSurfaceIsSafeOffTheMainLoop(t *testing.T) {
+	game := testDefaultGame(t, false)
+
+	const readers = 4
+	const moves = 25
+
+	stop := make(chan struct{})
+	failures := make(chan string, readers)
+	var wg sync.WaitGroup
+
+	for i := 0; i < readers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			fail := func(msg string) {
+				select {
+				case failures <- msg:
+				default:
+				}
+			}
+			lastVersion := 0
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+
+				before := game.Version()
+				if before < lastVersion {
+					fail("Version() went backwards")
+					return
+				}
+				lastVersion = before
+
+				state := game.CurrentState()
+				after := game.Version()
+				if state == nil {
+					fail("CurrentState() was nil for a published head")
+					return
+				}
+				if state.Version() < before || state.Version() > after {
+					fail("CurrentState() returned a version that was not the head at any point during the call")
+					return
+				}
+				gameState, _ := concreteStates(state)
+				_ = gameState.CurrentPlayer
+
+				_ = game.Finished()
+				_ = game.Winners()
+				_ = game.Modified()
+				_ = game.Frozen()
+				_ = game.AtProposalFrontier()
+
+				record := game.StorageRecord()
+				if record.Version < before {
+					fail("StorageRecord() was older than a head already read")
+					return
+				}
+				if old := game.State(before); old == nil || old.Version() != before {
+					fail("State(v) failed for a published version")
+					return
+				}
+				if _, err := game.JSONForPlayer(AdminPlayerIndex, nil); err != nil {
+					fail("JSONForPlayer: " + err.Error())
+					return
+				}
+				if game.Moves() == nil {
+					fail("Moves() was nil")
+					return
+				}
+			}
+		}()
+	}
+
+	applied := 0
+	for i := 0; i < moves; i++ {
+		move := game.MoveByName("Test")
+		if move == nil {
+			t.Fatal("no Test move")
+		}
+		//Five points ends the test game; keep it going.
+		move.(*testMove).ScoreIncrement = 0
+		if err := <-game.ProposeMove(move, AdminPlayerIndex); err != nil {
+			t.Fatalf("move %d was rejected: %v", i, err)
+		}
+		applied++
+	}
+
+	close(stop)
+	wg.Wait()
+
+	select {
+	case msg := <-failures:
+		t.Fatal(msg)
+	default:
+	}
+
+	if game.Version() < applied {
+		t.Fatalf("version %d after %d moves", game.Version(), applied)
+	}
+}

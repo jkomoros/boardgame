@@ -1525,11 +1525,11 @@ func TestMoveAllToWithoutConstraintsDoesNotReconstructState(t *testing.T) {
 		t.Fatal("populate source:", err)
 	}
 
-	before := delegate.gameStateConstructions
+	before := delegate.gameStateConstructions.Load()
 	if err := source.MoveAllTo(destination); err != nil {
 		t.Fatal("MoveAllTo:", err)
 	}
-	if delegate.gameStateConstructions != before {
-		t.Fatalf("MoveAllTo reconstructed game state %d times; want 0", delegate.gameStateConstructions-before)
+	if delegate.gameStateConstructions.Load() != before {
+		t.Fatalf("MoveAllTo reconstructed game state %d times; want 0", delegate.gameStateConstructions.Load()-before)
 	}
 }

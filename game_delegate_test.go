@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jkomoros/boardgame/enum"
@@ -433,7 +434,7 @@ type testGameDelegate struct {
 	customPlayerOrder       []PlayerIndex
 	inactivePlayers         map[PlayerIndex]bool
 	computedProperties      []ComputedProperty
-	gameStateConstructions  int
+	gameStateConstructions  atomic.Int64
 }
 
 func (t *testGameDelegate) ConfigureAgents() []Agent {
@@ -647,7 +648,7 @@ func (t *testGameDelegate) CurrentPlayerIndex(state ImmutableState) PlayerIndex 
 }
 
 func (t *testGameDelegate) GameStateConstructor() ConfigurableSubState {
-	t.gameStateConstructions++
+	t.gameStateConstructions.Add(1)
 	chest := t.Manager().Chest()
 
 	deck := chest.Deck("test")
