@@ -57,7 +57,12 @@ import (
 // evaluate admin policy (as moves.AnyPlayer contributes it) an admin proposer
 // passes for any concrete player instead of always failing. A v6 evaluator
 // would give different verdicts, so it must defer to the server.
-const LegalCatalogVersion = 7
+//
+// v7 -> v8 adds the mayMoveCountsTo predicate name: the counted transfer of
+// a whole vector between two boards. It is the first predicate whose reads
+// are a board and an []int rather than a stack or a scalar; an older client
+// must defer to server verdicts for it.
+const LegalCatalogVersion = 8
 
 // LegalOutcome is the three-valued verdict returned by legality evaluation.
 // The zero value is deliberately invalid (neither LegalPass, LegalFail, nor

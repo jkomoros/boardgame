@@ -2,6 +2,7 @@ package boardgame
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -97,5 +98,44 @@ func TestEnumBoardRejectsPersistedKeyRemapping(t *testing.T) {
 	}
 	if err := json.Unmarshal(blob, destination); err != nil {
 		t.Fatalf("rejected pre-enum legacy board: %v", err)
+	}
+}
+
+// A counted transfer between boards of different shapes is refused before
+// any space is looked at, and a space is named by its enum key, or by its
+// index on a positional board. (internal/countsgame tests the transfer
+// itself, on boards a real state owns.)
+func TestMoveCountsToRefusesBoardsOfDifferentShapes(t *testing.T) {
+	deck := NewDeck()
+	sparse := enum.NewSet().MustAdd("sparse", map[enum.EnumKey]string{2: "Two", 10: "Ten"})
+	other := enum.NewSet().MustAdd("other", map[enum.EnumKey]string{0: "A", 1: "B"})
+	keyed := deck.NewBoardForEnum(sparse, 0)
+
+	var spaceErr *BoardSpaceError
+	for name, test := range map[string]struct {
+		dest   ImmutableBoard
+		counts []int
+		want   string
+	}{
+		"another enum of the same size": {deck.NewBoardForEnum(other, 0), []int{0, 0}, "not keyed by the same enum"},
+		"a positional board":            {deck.NewBoard(2, 0), []int{0, 0}, "not keyed by the same enum"},
+		"a nil board":                   {nil, []int{0, 0}, "destination is not a board"},
+		"itself":                        {keyed, []int{0, 0}, "the same board"},
+		"too few counts":                {deck.NewBoardForEnum(sparse, 0), []int{0}, "counts has 1 entries but the boards have 2 spaces"},
+	} {
+		err := keyed.MayMoveCountsTo(test.dest, test.counts)
+		if err == nil || !strings.Contains(err.Error(), test.want) || errors.As(err, &spaceErr) {
+			t.Errorf("%s gave error %v; want %q, blaming no space", name, err, test.want)
+		}
+	}
+	if err := deck.NewBoard(3, 0).MayMoveCountsTo(deck.NewBoard(2, 0), []int{0, 0, 0}); err == nil || !strings.Contains(err.Error(), "3 spaces but destination has 2") {
+		t.Errorf("boards of different lengths gave error %v", err)
+	}
+
+	if got := keyed.(*board).spaceLabel(1); got != "Ten" {
+		t.Errorf("an enum-keyed board calls its second space %q; want Ten", got)
+	}
+	if got := deck.NewBoard(3, 0).(*board).spaceLabel(2); got != "space 2" {
+		t.Errorf("a positional board calls its third space %q; want space 2", got)
 	}
 }

@@ -1,6 +1,7 @@
 package boardgame
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -420,4 +421,60 @@ func TestStructInflater(t *testing.T) {
 		"all": PolicyVisible,
 	})
 
+}
+
+type testEnumCounts struct {
+	Cost  []int `enum:"color"`
+	Plain []int
+}
+
+func (t *testEnumCounts) Reader() PropertyReader { return getDefaultReader(t) }
+func (t *testEnumCounts) ReadSetter() PropertyReadSetter {
+	return getDefaultReadSetter(t)
+}
+func (t *testEnumCounts) ReadSetConfigurer() PropertyReadSetConfigurer {
+	return getDefaultReadSetConfigurer(t)
+}
+
+type testEnumCountsUnknownEnum struct {
+	Cost []int `enum:"nosuchenum"`
+}
+
+func (t *testEnumCountsUnknownEnum) Reader() PropertyReader { return getDefaultReader(t) }
+func (t *testEnumCountsUnknownEnum) ReadSetter() PropertyReadSetter {
+	return getDefaultReadSetter(t)
+}
+func (t *testEnumCountsUnknownEnum) ReadSetConfigurer() PropertyReadSetConfigurer {
+	return getDefaultReadSetConfigurer(t)
+}
+
+// An []int tagged with an enum is a count vector: Valid requires one entry
+// per enum value, and leaves an empty vector and an untagged []int alone.
+func TestStructInflaterValidatesEnumCountVectorLength(t *testing.T) {
+	game := testDefaultGame(t, false)
+	chest := game.manager.Chest()
+	inflater, err := NewStructInflater(new(testEnumCounts), nil, chest, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	size := len(testColorEnum.Values())
+
+	for _, ok := range []*testEnumCounts{
+		{},
+		{Cost: make([]int, size)},
+		{Cost: make([]int, size), Plain: make([]int, size+4)},
+	} {
+		if err := inflater.Valid(ok); err != nil {
+			t.Errorf("%+v was rejected: %v", ok, err)
+		}
+	}
+
+	err = inflater.Valid(&testEnumCounts{Cost: make([]int, size+1)})
+	if err == nil || !strings.Contains(err.Error(), "Cost has "+strconv.Itoa(size+1)+" entries") || !strings.Contains(err.Error(), "color") {
+		t.Errorf("a vector one too long gave error %v", err)
+	}
+
+	if _, err := NewStructInflater(new(testEnumCountsUnknownEnum), nil, chest, nil); err == nil || !strings.Contains(err.Error(), "nosuchenum") {
+		t.Errorf("an unknown enum tag gave error %v", err)
+	}
 }

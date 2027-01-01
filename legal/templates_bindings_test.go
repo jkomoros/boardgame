@@ -46,6 +46,7 @@ func TestDefaultTemplatePlaceholdersCoveredByEmittedBindings(t *testing.T) {
 		"mayMoveFirstToSlot":               MayMoveFirstToSlot("game.SrcStack", "game.DstStack", "move.SomeSlot"),
 		"mayMoveAllTo":                     MayMoveAllTo("game.SrcStack", "game.DstStack"),
 		"mayMoveCountTo":                   MayMoveCountTo("game.SrcStack", "game.DstStack", "move.SomeCount"),
+		"mayMoveCountsTo":                  MayMoveCountsTo("game.SrcBoard", "game.DstBoard", FirstOccupied("game.SomeStack").Prop("Counts")),
 		"mayMoveFixedCountTo":              MayMoveFixedCountTo("game.SrcStack", "game.DstStack", 2),
 		"maySwapComponents":                MaySwapComponents("game.SrcStack", "move.SomeIndex", "move.OtherIndex"),
 		"maySwapComponentsByKey":           MaySwapComponentsByKey("game.SrcStack", "move.SomeKey", "move.OtherKey"),

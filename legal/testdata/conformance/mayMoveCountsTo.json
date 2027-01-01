@@ -1,0 +1,31 @@
+{
+  "predicate": "mayMoveCountsTo",
+  "cases": [
+    {
+      "spec": {"name": "mayMoveCountsTo", "args": ["game.Bank", "player.Purse", "game.ActiveCard[first].Gain"]},
+      "fixture": "countsDefault",
+      "proposer": 0,
+      "expect": "pass"
+    },
+    {
+      "spec": {"name": "mayMoveCountsTo", "args": ["game.Bank", "player.Purse", "game.ActiveCard[first].Gain"]},
+      "fixture": "countsBankShortOfIron",
+      "proposer": 0,
+      "expect": "fail",
+      "template": "legal.may_not_move_counts_to"
+    },
+    {
+      "spec": {"name": "mayMoveCountsTo", "args": ["game.Bank", "game.Bank", "game.ActiveCard[first].Gain"]},
+      "fixture": "countsDefault",
+      "proposer": 0,
+      "expect": "fail",
+      "template": "legal.may_not_move_counts_to"
+    },
+    {
+      "spec": {"name": "mayMoveCountsTo", "args": ["game.Bank", "player.Purse", "game.ActiveCard[first].Gain"]},
+      "fixture": "countsNoActiveCard",
+      "proposer": 0,
+      "expect": "unknown"
+    }
+  ]
+}

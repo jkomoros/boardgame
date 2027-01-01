@@ -66,6 +66,7 @@ var defaultTemplates = map[string]string{
 	TemplateMayNotMoveTo:                  "{detail}",
 	TemplateMayNotMoveAllTo:               "{detail}",
 	TemplateMayNotMoveCountTo:             "{detail}",
+	TemplateMayNotMoveCountsTo:            "{detail}",
 	TemplateMayNotSwapComponents:          "{detail}",
 	TemplateAllActivePlayers:              "not every active player satisfies the required condition",
 	TemplateProposerTargetInvalid:         "{detail}",

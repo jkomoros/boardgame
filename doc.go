@@ -51,6 +51,12 @@ MayMoveCountTo with Stack.MoveCountTo when exactly N components should move as
 one notional move; use moves.MoveCountComponents when they should instead have
 separate persistence and animation boundaries.
 
+ImmutableBoard provides MayMoveCountsTo(dest, counts), paired with
+Board.MoveCountsTo: a vector of counts, one per space, moved between two
+boards keyed by the same enum as one all-or-nothing transfer. It is how a
+cost is paid or a payout taken across a pool of resources; enum.Counts builds
+the vector by key.
+
 These methods are designed so that if Legal() passes, Apply() will succeed
 for the corresponding operation. The moves package uses them internally,
 and game authors should use them in custom Legal() methods to replace ad-hoc

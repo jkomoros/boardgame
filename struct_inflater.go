@@ -63,8 +63,11 @@ type StructInflater struct {
 	autoMutableEnumSliceFields map[string]enum.Enum
 	autoStackFields            map[string]*autoStackConfig
 	autoMergedStackFields      map[string]*autoMergedStackConfig
-	sanitizationPolicy         map[string]map[string]Policy
-	illegalTypes               map[PropertyType]bool
+	//enumCountFields are []int properties tagged with an enum: count
+	//vectors holding one int per value of that enum.
+	enumCountFields    map[string]enum.Enum
+	sanitizationPolicy map[string]map[string]Policy
+	illegalTypes       map[PropertyType]bool
 }
 
 // NewStructInflater returns a new StructInflater configured for use based on
@@ -128,6 +131,7 @@ func newStructInflater(exampleObj Reader, illegalTypes map[PropertyType]bool, ch
 	autoMutableEnumSliceFields := make(map[string]enum.Enum)
 	autoStackFields := make(map[string]*autoStackConfig)
 	autoMergedStackFields := make(map[string]*autoMergedStackConfig)
+	enumCountFields := make(map[string]enum.Enum)
 	sanitizationPolicy := make(map[string]map[string]Policy)
 
 	//NewGameManger already verified that we could rely on the groupEnum to have
@@ -329,6 +333,14 @@ func newStructInflater(exampleObj Reader, illegalTypes map[PropertyType]bool, ch
 					autoEnumFields[propName] = theEnum
 				}
 			}
+		case TypeIntSlice:
+			if enumName := structTagForField(exampleObj, propName, enumStructTag); enumName != "" {
+				theEnum := chest.Enums().Enum(enumName)
+				if theEnum == nil {
+					return nil, errors.New(propName + " is an []int whose enum struct tag named " + enumName + ", which was not a valid enum")
+				}
+				enumCountFields[propName] = theEnum
+			}
 		case TypeEnumSlice:
 			enumSlice, err := exampleReader.ImmutableEnumSliceProp(propName)
 			if err != nil {
@@ -367,6 +379,7 @@ func newStructInflater(exampleObj Reader, illegalTypes map[PropertyType]bool, ch
 		autoMutableEnumSliceFields,
 		autoStackFields,
 		autoMergedStackFields,
+		enumCountFields,
 		sanitizationPolicy,
 		illegalTypes,
 	}
@@ -524,6 +537,16 @@ the StructInflater would have failed to have been crated.
 For enums, you provide the name of the enum this val is associated with by
 providing the struct-tag "enum". If that named enum does not exist in the
 ComponentChest in use, the StructInflater would have failed to be created.
+
+An []int property may carry the same "enum" tag to say that it is a count
+vector: one int for each value of that enum, in the enum's Values order, which
+is what Board.MoveCountsTo takes and enum.Counts builds. Nothing is inflated
+for it; instead Valid reports an error if the vector is not empty and does not
+have exactly one entry per enum value. Component values are validated with
+their real contents when their deck is added to the chest, so a component
+whose vector is the wrong length stops the game from booting. State and move
+properties are validated while still empty, so for them the tag documents the
+shape and Board.MoveCountsTo's own length check enforces it.
 
 For every integer-based property described above, you can replace the int in
 the struct value with the name of a constant value that is defined on this
@@ -825,6 +848,18 @@ func (s *StructInflater) Valid(obj Reader) error {
 			}
 			if err != nil {
 				return errors.New("EnumProp " + propName + " had unexpected error: " + err.Error())
+			}
+		case TypeIntSlice:
+			theEnum := s.enumCountFields[propName]
+			if theEnum == nil {
+				continue
+			}
+			val, err := reader.IntSliceProp(propName)
+			if err != nil {
+				return errors.New("IntSliceProp " + propName + " had unexpected error: " + err.Error())
+			}
+			if want := len(theEnum.Values()); len(val) != 0 && len(val) != want {
+				return errors.New(propName + " has " + strconv.Itoa(len(val)) + " entries, but its enum tag names " + theEnum.Name() + ", which has " + strconv.Itoa(want) + " values")
 			}
 		case TypeEnumSlice:
 			val, err := reader.ImmutableEnumSliceProp(propName)

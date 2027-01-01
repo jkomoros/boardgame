@@ -47,7 +47,7 @@ PlayerIsInactive, PlayerSeatIsFilled, PlayerSeatIsClosed, PlayerIsAdmin,
 StackCount, StackEmpty, StackNotEmpty, PropEquals, PropNotEquals,
 ComponentPresentAt, ComponentAbsentAt, ComponentPresentAtKey, MayMoveTo,
 MayMoveToSlot, MayMoveToSameSlot, MayMoveCountTo, MayMoveFixedCountTo,
-MayMoveAllTo, MaySwapComponents,
+MayMoveCountsTo, MayMoveAllTo, MaySwapComponents,
 MaySwapComponentsByKey, Any, AllActivePlayers, RevealableCardAt,
 ComponentPropEquals, ComponentPropNotEquals, ComponentPropsEqual,
 ComponentPropsNotEqual, ComponentPropEqualsCurrentPlayer,
@@ -476,6 +476,13 @@ respectively — and widened the composition seam. What's left, honestly:
     check the frozen chain skipped.
   - **MayMoveTo takes one source index; MayMoveToSlot takes distinct source
     and destination fields.** Use MayMoveToSameSlot for mirrored layouts.
+  - **MayMoveCountsTo reads its count vector from a path, so the vector
+    must be stored somewhere a path reaches.** A component property (a
+    card's cost or payout) is the intended source. A vector the game
+    computes — a payment after discounts and wildcards — has no path; such
+    a move calls ImmutableBoard.MayMoveCountsTo from LegalCustom with the
+    same vector its Apply then moves. The client API does not bind []int
+    move fields, so a player-chosen vector is not expressible yet.
   - **An unknown enum value name (PropEquals/PropNotEquals) is a
     LegalUnknown at evaluate time, not a boot-time construction error.** A
     constructor-time typo guard catches the common case when a chest is
