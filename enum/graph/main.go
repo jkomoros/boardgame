@@ -14,6 +14,12 @@ neighbors.
 
 See also behaviors.LocationBehavior and moves.MoveOnGraph, which build on
 graphs to provide reusable spatial game mechanics.
+
+A Graph has at most one edge between two nodes, and nothing can refer to an
+edge or own one. For a map whose links are things in themselves (claimed by
+players, doubled between the same two cities, scored for the longest trail)
+use the sibling package enum/network. Note that Connected here means "directly
+adjacent"; the "is there a path" question is network's View.Joins.
 */
 package graph
 
