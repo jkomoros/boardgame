@@ -3921,6 +3921,37 @@ redLegalMoves := graph.NewGridConnectedness(chessBoard, DirectionDiagonal, Direc
 
 Graphs also support `ShortestPath(start, end)` and `Distance(start, end)`, which use Dijkstra's algorithm. Edge weights default to 1 when not explicitly set via `SetEdgeWeight`. These are used by the spatial game moves described below.
 
+#### Maps whose links can be owned
+
+A graph says where a piece can step. It has at most one edge between two nodes, and nothing can refer to an edge. When the links themselves are what players claim (routes between cities, roads along the edges of hexes), use the sibling package `enum/network`. It is built once from a table, and every row is an edge with its own identity, so two cities can be joined by two parallel links:
+
+```go
+var links = []network.Link{
+	{A: cityAlder, B: cityBrook, Length: 3},
+	{A: cityAlder, B: cityBrook, Length: 3}, // a parallel twin: its own Edge
+	{A: cityBrook, B: cityCairn, Length: 5},
+}
+
+var Map = network.MustNew(cityEnum, links)
+```
+
+An `Edge` is just the row's index. The package knows nothing about players or state, so your game says who owns an edge by lining that index up with something it already has: build a deck from the same table, so a component's `DeckIndex()` is its edge and ownership is which stack the component is in; or keep a sized stack with one slot per edge. You then ask questions of a `View`, a snapshot of some of the edges:
+
+```go
+func owned(p *playerState) *network.View {
+	var edges []network.Edge
+	for _, c := range p.Claimed.ImmutableComponents() {
+		edges = append(edges, network.Edge(c.DeckIndex()))
+	}
+	return Map.Only(edges...)
+}
+
+connected := owned(p).Joins(ticket.From, ticket.To)
+trail, err := owned(p).LongestTrail()
+```
+
+`LongestTrail` also takes nodes that break a trail (`LongestTrail(opponentSettlements...)`): a trail may end on one but not pass through it. Its choice among equally long trails is fixed, so the result is safe to store in state. Finding it can be expensive, so call it when scoring or when ownership changes, never from a move's `Legal`. See the package doc for the details.
+
 ### Spatial Game API
 
 Many board games have a map or board with spaces that tokens move between. The framework provides reusable building blocks for these "spatial" games: `behaviors.LocationBehavior` tracks a token's position, `enum/graph` provides adjacency and pathfinding, and the `moves` package provides `MoveOnGraph`, `HopAlongPath`, and `AdvanceToken` for common movement patterns.
