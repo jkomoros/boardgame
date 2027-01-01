@@ -80,6 +80,40 @@ func resolveStackPath(path string, ctx Context) (boardgame.ImmutableStack, error
 	return stack, nil
 }
 
+// resolveBoardPath resolves path as an ImmutableBoard against ctx, via
+// ctx.ResolvePath.
+func resolveBoardPath(path string, ctx Context) (boardgame.ImmutableBoard, error) {
+	val, propType, err := ctx.ResolvePath(PropPath(path))
+	if err != nil {
+		return nil, err
+	}
+	if propType != boardgame.TypeBoard {
+		return nil, fmt.Errorf("legal: path %q is not a board property", path)
+	}
+	board, ok := val.(boardgame.ImmutableBoard)
+	if !ok || board == nil {
+		return nil, fmt.Errorf("legal: path %q resolved to a board-typed property but its value was not a usable ImmutableBoard (%T)", path, val)
+	}
+	return board, nil
+}
+
+// resolveIntSlicePath resolves path as an []int against ctx, via
+// ctx.ResolvePath.
+func resolveIntSlicePath(path string, ctx Context) ([]int, error) {
+	val, propType, err := ctx.ResolvePath(PropPath(path))
+	if err != nil {
+		return nil, err
+	}
+	if propType != boardgame.TypeIntSlice {
+		return nil, fmt.Errorf("legal: path %q is not an []int property", path)
+	}
+	ints, ok := val.([]int)
+	if !ok {
+		return nil, fmt.Errorf("legal: path %q resolved to an []int-typed property but its value was not an []int (%T)", path, val)
+	}
+	return ints, nil
+}
+
 // resolvePlayerIndexPath resolves path as a boardgame.PlayerIndex against
 // ctx, via ctx.ResolvePath. Used by proposerIsCurrentPlayer to read
 // move.TargetPlayerIndex (see catalog_players.go).

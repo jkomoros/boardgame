@@ -12,6 +12,7 @@ and executable review.
 | Compare an active card's static type | `legal.ComponentPropEquals` | Valentine Guard |
 | Compare two visible cards | `legal.ComponentPropsEqual` | Memory captures |
 | Repeated piles | `Board` with optional enum keys and one indexed stack-path step | Sequence Forge |
+| Pay a cost or take a payout across a resource pool | Enum-keyed `Board`s, a `[]int` count vector, `Board.MoveCountsTo` / `legal.MayMoveCountsTo` | `internal/countsgame` |
 | Words and covers at the same position | Rectangular board `stacks` / `componentViews` | Secret Groups |
 | Place tiles in an expanding layout | Ordinary components with dynamic coordinates, game-local geometry, spatial renderer | Terrain Weave in the Games repository |
 | Time a rule | Existing timer `Start` / `Cancel` inside `Apply` | Memory; Werewolf's timed variant |
@@ -68,6 +69,69 @@ or `player.DiscardPiles[move.TargetPile]`. An integer field selects a position;
 an enum field selects its key. Custom moves can call `moves.ResolveStackPath`
 with the same grammar. Sequence Forge's legacy decoder shows the separate
 migration needed when replacing old state fields with a Board.
+
+### Move counts between two boards
+
+A resource pool is a Board keyed by the resource enum, on the bank and on each
+player:
+
+```go
+Bank   boardgame.Board `stack:"tokens" board:"6" enum:"resource"` // game state
+Tokens boardgame.Board `stack:"tokens" board:"6" enum:"resource"` // player state
+```
+
+A cost, a payout or a payment is then a count vector: a plain `[]int` with one
+entry per space, in the board's own order. Keep it on the component as one
+property instead of one int field per resource, and build it by key:
+
+```go
+type cardValues struct {
+	base.ComponentValues
+	Gain []int `enum:"resource"`
+}
+
+Gain: enum.MustCounts(resourceEnum, map[enum.EnumKey]int{resourceIron: 2, resourceRope: 1}),
+```
+
+The `enum` tag makes a component whose vector has the wrong number of entries
+a boot error that names the component. `Board.MoveCountsTo` moves the whole
+vector as one all-or-nothing transfer, and `MayMoveCountsTo` asks whether it
+would succeed:
+
+```go
+func (m *movePay) Apply(state boardgame.State) error {
+	return player.Tokens.MoveCountsTo(game.Bank, player.payment(card))
+}
+```
+
+So "can the player afford it" is not a second function that can drift from
+the payment: `Legal` asks whether the payment vector may move and `Apply`
+moves the same vector. Wildcards and discounts are ordinary game code that
+computes that vector. When the vector is read straight off a component, the
+check is declarative:
+
+```go
+legal.MayMoveCountsTo("game.Bank", "player.Tokens", legal.FirstOccupied("game.ActiveCard").Prop("Gain"))
+```
+
+A failure names the space that is short (`boardgame.BoardSpaceError`, and the
+`{space}` binding of the legal failure). Four things to know:
+
+- Position in the vector is position in the enum's `Values` order, which is
+  the key itself only for an ordinary `iota` enum. `enum.Counts` is right for
+  any enum; `vector[key]` is not.
+- Both boards must be keyed by the same enum and the vector must have one
+  entry per space. Two different enums of the same size are refused by the
+  boards, but a bare `[]int` does not say which enum it was built for.
+- Keep vectors on components, or compute them. A vector saved in game state
+  has no record of its keys, unlike a Board, so a later change to the enum
+  would silently reinterpret it.
+- A cap across the whole pool ("at most ten tokens in all") is not part of
+  the move. Write it as a custom stack constraint on the destination board's
+  spaces: constraints are checked against the transfer as a whole, so one
+  space's constraint sees what the others received.
+
+`internal/countsgame` is a complete small game using both shapes.
 
 Presentation does not need a heterogeneous physical stack. Use rectangular
 board `stacks` and matching `componentViews` to align independently sanitized

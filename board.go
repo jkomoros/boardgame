@@ -11,6 +11,16 @@ import (
 // ImmutableBoard is a version of a Board without any of the mutator methods.
 // See Board for more.
 type ImmutableBoard interface {
+	// Counts returns how many components each space holds, in space order:
+	// the order of Spaces, which for an enum-keyed board is the enum's
+	// Values order. The result is a fresh slice the caller may modify. It is
+	// the same shape MoveCountsTo accepts.
+	Counts() []int
+	// MayMoveCountsTo reports whether MoveCountsTo(dest, counts) would
+	// succeed, without changing anything. It is designed for Legal(), so
+	// that the check and the act are the same question about the same
+	// vector. See Board.MoveCountsTo for the rules.
+	MayMoveCountsTo(dest ImmutableBoard, counts []int) error
 	ImmutableSpaces() []ImmutableStack
 	ImmutableSpaceAt(index int) ImmutableStack
 	// Enum returns the enum that identifies the board's spaces, or nil when
@@ -36,6 +46,20 @@ type Board interface {
 	SpaceAt(index int) Stack
 	// SpaceAtKey is the mutable counterpart of ImmutableSpaceAtKey.
 	SpaceAtKey(key enum.EnumKey) Stack
+	// MoveCountsTo moves counts[i] components from this board's i-th space
+	// to dest's i-th space, for every space, as one all-or-nothing
+	// transfer: if any space cannot supply or accept its count, nothing
+	// moves. Within a space it behaves like Stack.MoveCountTo, moving the
+	// first components in order.
+	//
+	// counts is in space order (see Counts); enum.Counts builds one by key.
+	// Both boards must be keyed by the same enum (or both be positional)
+	// and counts must have exactly one entry per space; a count may be zero
+	// but not negative. Stack constraints on the destination spaces are
+	// checked against the transfer as a whole, in space order, so a
+	// constraint on one space sees what the earlier spaces received. An
+	// error names the space that failed.
+	MoveCountsTo(dest Board, counts []int) error
 
 	applySanitizationPolicy(policy Policy)
 	//Used to copy from other boards. See mutableStack.importFrom for more about how these work.
@@ -243,5 +267,157 @@ func (b *board) UnmarshalJSON(blob []byte) error {
 		}
 	}
 
+	return nil
+}
+
+func (b *board) Counts() []int {
+	result := make([]int, len(b.spaces))
+	for i, space := range b.spaces {
+		result[i] = space.NumComponents()
+	}
+	return result
+}
+
+// BoardSpaceError is the error a counted transfer between boards
+// (Board.MoveCountsTo, ImmutableBoard.MayMoveCountsTo) returns when one
+// particular space is the reason it cannot happen. Use errors.As to find out
+// which, for example to tell a player which resource they are short of.
+type BoardSpaceError struct {
+	// Space names the space: its enum key's string on an enum-keyed board,
+	// "space N" on a positional one.
+	Space string
+	// Index is the space's position in the board.
+	Index int
+	// Err is why that space's part of the transfer is not allowed.
+	Err error
+}
+
+func (e *BoardSpaceError) Error() string { return e.Space + ": " + e.Err.Error() }
+
+// Unwrap returns the underlying reason.
+func (e *BoardSpaceError) Unwrap() error { return e.Err }
+
+func (b *board) spaceError(index int, err error) error {
+	return &BoardSpaceError{Space: b.spaceLabel(index), Index: index, Err: err}
+}
+
+// spaceLabel names a space for errors: its enum key's string, or its index
+// on a positional board.
+func (b *board) spaceLabel(index int) string {
+	if b.enum != nil {
+		return b.enum.String(b.enum.Values()[index])
+	}
+	return "space " + strconv.Itoa(index)
+}
+
+// prepareBoardCountsTransfer validates everything about a counted board
+// transfer that cannot change while it runs, and returns one plan per space
+// that moves at least one component.
+func prepareBoardCountsTransfer(from ImmutableBoard, dest ImmutableBoard, counts []int) (*board, []*componentTransferPlan, error) {
+	src, ok := from.(*board)
+	if !ok || src == nil {
+		return nil, nil, errors.New("source is not a board")
+	}
+	dst, ok := dest.(*board)
+	if !ok || dst == nil {
+		return nil, nil, errors.New("destination is not a board")
+	}
+	if src == dst {
+		return nil, nil, errors.New("source and destination are the same board")
+	}
+	if src.enum != dst.enum {
+		return nil, nil, errors.New("source and destination boards are not keyed by the same enum")
+	}
+	if len(src.spaces) != len(dst.spaces) {
+		return nil, nil, errors.New("source board has " + strconv.Itoa(len(src.spaces)) + " spaces but destination has " + strconv.Itoa(len(dst.spaces)))
+	}
+	if len(counts) != len(src.spaces) {
+		return nil, nil, errors.New("counts has " + strconv.Itoa(len(counts)) + " entries but the boards have " + strconv.Itoa(len(src.spaces)) + " spaces")
+	}
+	// What is wrong with the boards as a whole (different states, a state
+	// that does not allow modifications, different decks) is the same for
+	// every space, so report it once and blame no space for it.
+	if _, err := validateComponentTransferEndpoints(src.spaces[0], dst.spaces[0]); err != nil {
+		return nil, nil, err
+	}
+	var plans []*componentTransferPlan
+	for i, count := range counts {
+		plan, err := prepareComponentTransfer(src.spaces[i], dst.spaces[i], count, "")
+		if err != nil {
+			return nil, nil, src.spaceError(i, err)
+		}
+		plan.operation = "MoveCountsTo"
+		plan.space = i
+		if count > 0 {
+			plans = append(plans, plan)
+		}
+	}
+	return src, plans, nil
+}
+
+// validateBoardCountsTransfer checks the per-component rules of every plan.
+// Like validateComponentTransferPlan it simulates on a whole-state copy when
+// a constraint's verdict could depend on an earlier insertion of the same
+// transfer -- but here "earlier" spans spaces, because a constraint receives
+// the whole state and may look at the board's other spaces. So the gate is
+// the transfer's total, never one space's count.
+func validateBoardCountsTransfer(src *board, plans []*componentTransferPlan) error {
+	total := 0
+	constrained := false
+	for _, plan := range plans {
+		total += plan.count
+		if stackHasConstraints(plan.destination) {
+			constrained = true
+		}
+	}
+	if total <= 1 || !constrained {
+		for _, plan := range plans {
+			if err := validateLiveComponentTransferPlan(plan); err != nil {
+				return src.spaceError(plan.space, err)
+			}
+		}
+		return nil
+	}
+
+	origState := plans[0].source.state()
+	copiedState, err := origState.copy(false)
+	if err != nil {
+		return errors.New("failed to copy state for simulation: " + err.Error())
+	}
+	for _, plan := range plans {
+		copiedFrom, err := findCorrespondingStack(plan.source, origState, copiedState)
+		if err != nil {
+			return errors.New("failed to find corresponding source stack: " + err.Error())
+		}
+		copiedDest, err := findCorrespondingStack(plan.destination, origState, copiedState)
+		if err != nil {
+			return errors.New("failed to find corresponding destination stack: " + err.Error())
+		}
+		if err := moveComponentsToChecked(copiedFrom, copiedDest, plan.count); err != nil {
+			return src.spaceError(plan.space, err)
+		}
+	}
+	return nil
+}
+
+func (b *board) MayMoveCountsTo(dest ImmutableBoard, counts []int) error {
+	src, plans, err := prepareBoardCountsTransfer(b, dest, counts)
+	if err != nil {
+		return err
+	}
+	return validateBoardCountsTransfer(src, plans)
+}
+
+func (b *board) MoveCountsTo(dest Board, counts []int) error {
+	src, plans, err := prepareBoardCountsTransfer(b, dest, counts)
+	if err != nil {
+		return err
+	}
+	if err := validateBoardCountsTransfer(src, plans); err != nil {
+		return err
+	}
+	for _, plan := range plans {
+		commitComponentTransferPlan(plan)
+	}
 	return nil
 }

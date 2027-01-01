@@ -1,6 +1,7 @@
 package legal
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -44,6 +45,11 @@ const (
 	// TemplateMayNotMoveCountTo is the default Fail template key for
 	// MayMoveCountTo. Bindings: "detail", the underlying error message.
 	TemplateMayNotMoveCountTo = "legal.may_not_move_count_to"
+	// TemplateMayNotMoveCountsTo is the default Fail template key for
+	// MayMoveCountsTo. Bindings: "detail", the underlying error message, and
+	// "space", the name of the board space that cannot supply or accept its
+	// count (empty when the failure is not about one space).
+	TemplateMayNotMoveCountsTo = "legal.may_not_move_counts_to"
 	// TemplateMayNotSwapComponents is the default Fail template key for
 	// MaySwapComponents and MaySwapComponentsByKey. Bindings: "detail", the
 	// underlying error message.
@@ -91,6 +97,7 @@ var defaultTemplateKeys = []string{
 	TemplateMayNotMoveTo,
 	TemplateMayNotMoveAllTo,
 	TemplateMayNotMoveCountTo,
+	TemplateMayNotMoveCountsTo,
 	TemplateMayNotSwapComponents,
 	// Task 5 (catalog_players.go / catalog_purpose.go) additions:
 	TemplateAllActivePlayers,
@@ -224,6 +231,26 @@ func MayMoveCountTo(srcPath, dstPath, countPath string) Spec {
 // transactionally, without forcing the move to expose a dummy count property.
 func MayMoveFixedCountTo(srcPath, dstPath string, count int) Spec {
 	return Spec{Name: "mayMoveFixedCountTo", Args: []string{srcPath, dstPath, strconv.Itoa(count)}}
+}
+
+// MayMoveCountsTo is MayMoveCountTo for a whole Board at once: it passes when
+// the count vector at countsPath could be moved from the board at srcPath to
+// the board at dstPath as one all-or-nothing transfer, which is exactly what
+// boardgame.Board.MoveCountsTo then does in Apply. countsPath resolves an
+// []int with one entry per board space, in space order -- typically a
+// component property, such as legal.FirstOccupied("game.ActiveCard").Prop("Gain").
+//
+// It exists because a board's spaces cannot be named one at a time in a path:
+// the only board index is a move field. Without it a game that gathers its
+// per-kind piles into one Board could not check a transfer declaratively.
+//
+// A failure binds {detail}, the reason, and {space}, the name of the space
+// that cannot supply or accept its count (its enum key's string, or "space N"
+// on a board with no enum), which is empty when the transfer fails for a
+// reason that is not about one space.
+// Like MayMoveCountTo it is server-evaluated.
+func MayMoveCountsTo(srcPath, dstPath, countsPath string) Spec {
+	return Spec{Name: "mayMoveCountsTo", Args: []string{srcPath, dstPath, countsPath}}
 }
 
 // MaySwapComponents returns a Spec that passes when the two int-valued move
@@ -750,6 +777,66 @@ func newMayMoveCountPredicate(name string, args []string, srcPath, dstPath, temp
 	}
 }
 
+func mayMoveCountsToConstructor() *PredicateConstructor {
+	return &PredicateConstructor{
+		Name: "mayMoveCountsTo",
+		Constructor: func(spec Spec, chest *boardgame.ComponentChest, resolve func(Spec) (*Predicate, error)) (*Predicate, error) {
+			if len(spec.Args) != 3 {
+				return nil, fmt.Errorf("legal: mayMoveCountsTo requires 3 args (srcPath, dstPath, countsPath), got %d", len(spec.Args))
+			}
+			srcPath, dstPath, countsPath := spec.Args[0], spec.Args[1], spec.Args[2]
+			template := spec.Message
+			if template == "" {
+				template = TemplateMayNotMoveCountsTo
+			}
+			return &Predicate{
+				Name:            "mayMoveCountsTo",
+				ClientEvaluable: false,
+				Args:            spec.Args,
+				Reads: []Read{
+					{Path: PropPath(srcPath), Facet: boardgame.LegalFacetValues},
+					{Path: PropPath(dstPath), Facet: boardgame.LegalFacetValues},
+					{Path: PropPath(countsPath), Facet: boardgame.LegalFacetValues},
+				},
+				RequiredReadTypes: map[PropPath]boardgame.PropertyType{
+					PropPath(srcPath):    boardgame.TypeBoard,
+					PropPath(dstPath):    boardgame.TypeBoard,
+					PropPath(countsPath): boardgame.TypeIntSlice,
+				},
+				Cost:             boardgame.LegalCostExpensive,
+				EmittedTemplates: []string{template},
+				EmittedBindings:  map[string][]string{template: {"detail", "space"}},
+				Evaluate: func(ctx Context) Verdict {
+					src, err := resolveBoardPath(srcPath, ctx)
+					if err != nil {
+						return UnknownVerdict(err.Error())
+					}
+					dst, err := resolveBoardPath(dstPath, ctx)
+					if err != nil {
+						return UnknownVerdict(err.Error())
+					}
+					counts, err := resolveIntSlicePath(countsPath, ctx)
+					if err != nil {
+						return UnknownVerdict(err.Error())
+					}
+					if err := src.MayMoveCountsTo(dst, counts); err != nil {
+						space := ""
+						var spaceErr *boardgame.BoardSpaceError
+						if errors.As(err, &spaceErr) {
+							space = spaceErr.Space
+						}
+						return FailT(template, map[string]BindingValue{
+							"detail": String(err.Error()),
+							"space":  String(space),
+						})
+					}
+					return PassVerdict()
+				},
+			}, nil
+		},
+	}
+}
+
 func maySwapComponentsConstructor(name string, keyed bool) *PredicateConstructor {
 	return &PredicateConstructor{
 		Name: name,
@@ -861,6 +948,7 @@ func DefaultConstructors() []*PredicateConstructor {
 		mayMoveFirstToSlotConstructor(),
 		mayMoveAllToConstructor(),
 		mayMoveCountToConstructor(),
+		mayMoveCountsToConstructor(),
 		mayMoveFixedCountToConstructor(),
 		maySwapComponentsConstructor("maySwapComponents", false),
 		maySwapComponentsConstructor("maySwapComponentsByKey", true),

@@ -12,6 +12,7 @@ import (
 	blackjackgame "github.com/jkomoros/boardgame/examples/blackjack"
 	"github.com/jkomoros/boardgame/examples/checkers"
 	memorygame "github.com/jkomoros/boardgame/examples/memory"
+	"github.com/jkomoros/boardgame/internal/countsgame"
 	"github.com/jkomoros/boardgame/legal"
 	storagememory "github.com/jkomoros/boardgame/storage/memory"
 )
@@ -59,6 +60,25 @@ func (f legalFixture) context(proposer boardgame.PlayerIndex) legal.Context {
 		ProposerPlayerIndex: proposer,
 		Chest:               f.chest,
 	}
+}
+
+// newCountsGame builds a fresh countsgame: the fixture for predicates over
+// enum-keyed boards and count vectors, which no example game has.
+func newCountsGame(t *testing.T) (*boardgame.Game, boardgame.State) {
+	t.Helper()
+	manager, err := boardgame.NewGameManager(countsgame.NewDelegate(), storagememory.NewStorageManager())
+	if err != nil {
+		t.Fatalf("legal: building countsgame fixture manager: %v", err)
+	}
+	game, err := manager.NewDefaultGame()
+	if err != nil {
+		t.Fatalf("legal: building countsgame fixture game: %v", err)
+	}
+	state, ok := game.CurrentState().(boardgame.State)
+	if !ok {
+		t.Fatalf("legal: countsgame fixture CurrentState() was not mutable")
+	}
+	return game, state
 }
 
 func newMemoryGame(t *testing.T) (*boardgame.Game, boardgame.State) {
@@ -268,6 +288,37 @@ func memoryVisiblePair(t *testing.T, wantMatch bool) legalFixture {
 // JSON files (testdata/conformance/*.json) reference by name, and that
 // catalog_test.go's unit tests also draw on directly.
 var legalFixtureBuilders = map[string]func(t *testing.T) legalFixture{
+	// countsDefault: an untouched fresh countsgame (internal/countsgame).
+	// game.Bank holds six cubes of each of the four metals, every player's
+	// Purse is empty and holds at most four of a metal, and game.ActiveCard
+	// holds the card whose Gain is two iron and one silver. No move.
+	"countsDefault": func(t *testing.T) legalFixture {
+		game, state := newCountsGame(t)
+		return legalFixture{state: state, chest: game.Manager().Chest()}
+	},
+	// countsBankShortOfIron: countsDefault, but the bank holds only one
+	// iron cube, one fewer than the active card's Gain needs.
+	"countsBankShortOfIron": func(t *testing.T) legalFixture {
+		game, state := newCountsGame(t)
+		gameState, players := countsgame.States(state)
+		if err := gameState.Bank.MoveCountsTo(players[1].Purse, []int{countsgame.PurseLimit, 0, 0, 0}); err != nil {
+			t.Fatalf("legal: draining the bank's iron: %v", err)
+		}
+		if err := gameState.Bank.SpaceAt(countsgame.MetalIron).First().MoveToFirstSlot(gameState.Vault.SpaceAt(countsgame.MetalIron)); err != nil {
+			t.Fatalf("legal: draining the bank's iron: %v", err)
+		}
+		return legalFixture{state: state, chest: game.Manager().Chest()}
+	},
+	// countsNoActiveCard: countsDefault, but game.ActiveCard is empty, so a
+	// component path into it selects nothing.
+	"countsNoActiveCard": func(t *testing.T) legalFixture {
+		game, state := newCountsGame(t)
+		gameState, _ := countsgame.States(state)
+		if err := gameState.ActiveCard.First().MoveToLastSlot(gameState.Deck); err != nil {
+			t.Fatalf("legal: emptying ActiveCard: %v", err)
+		}
+		return legalFixture{state: state, chest: game.Manager().Chest()}
+	},
 	// memoryDefault: an untouched fresh memory game. HiddenCards[0..19] are
 	// all occupied (FinishSetUp distributes every card), VisibleCards is
 	// entirely empty, player 0's CardsLeftToReveal is 2 (ResetForTurnStart),

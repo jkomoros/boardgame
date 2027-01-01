@@ -1561,6 +1561,10 @@ type componentTransferPlan struct {
 	destination Stack
 	count       int
 	operation   string
+	// space is the index of the board space this plan belongs to in a
+	// multi-space transfer (see prepareBoardCountsTransfer). Unused for a
+	// plain stack-to-stack transfer.
+	space int
 }
 
 func countedUnit(count int, singular string) string {
